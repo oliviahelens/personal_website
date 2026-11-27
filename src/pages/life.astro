@@ -25,6 +25,7 @@ import Base from '../layouts/Base.astro';
       <button type="button" data-pattern="glider">Glider</button>
       <button type="button" data-pattern="pulsar">Pulsar</button>
       <button type="button" data-pattern="gun">Glider gun</button>
+      <button type="button" data-pattern="rpent">R-pentomino</button>
       <span class="life-sep" role="presentation"></span>
       <label class="life-speed">
         Speed
@@ -262,6 +263,11 @@ O....O.O....O
 O....O.O....O
 .............
 ..OOO...OOO..`,
+    // Methuselah: five cells that churn for ~1100 generations before settling.
+    rpent: `
+.OO
+OO.
+.O.`,
     gun: `
 ........................O...........
 ......................O.O...........
