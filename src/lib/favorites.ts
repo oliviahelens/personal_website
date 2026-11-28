@@ -75,6 +75,7 @@ export const ARTISTS: ArtistRef[] = [
       { title: 'Sunset at Sea', year: 'c. 1906', source: 'commons', file: 'Brooklyn_Museum_-_Sunset_at_Sea_-_Thomas_Moran_-_overall.jpg' },
       { title: 'Green River, Wyoming', year: '1883', source: 'commons', file: 'Green_River,_Wyoming_by_Thomas_Moran,_1883.jpg' },
       { title: 'Grand Canyon with Rainbow', source: 'commons', file: 'Thomas_Moran_-_Grand_Canyon_with_Rainbow.jpg' },
+      { title: 'Rainbow over the Grand Canyon of the Yellowstone', year: '1900', source: 'commons', file: 'Rainbow_over_the_Grand_Canyon_of_the_Yellowstone,_1900,_by_Thomas_Moran.jpg', note: 'SAAM' },
     ],
   },
   {
