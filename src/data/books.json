@@ -8,7 +8,7 @@
   "dateAdded": "2026-09-12",
   "shelf": "read",
   "favorite": false,
-  "cover": ""
+  "cover": "https://covers.openlibrary.org/b/id/14821209-L.jpg"
  },
  {
   "id": "61755286",
@@ -74,7 +74,7 @@
   "dateAdded": "2024-12-21",
   "shelf": "currently-reading",
   "favorite": false,
-  "cover": "https://covers.openlibrary.org/b/id/15220861-L.jpg"
+  "cover": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/The_first_edition_of_Dostoevsky%27s_novel_Demons_Petersburg_1873.JPG/500px-The_first_edition_of_Dostoevsky%27s_novel_Demons_Petersburg_1873.JPG?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
  },
  {
   "id": "202698",
@@ -96,7 +96,7 @@
   "dateAdded": "2024-12-27",
   "shelf": "currently-reading",
   "favorite": false,
-  "cover": ""
+  "cover": "https://covers.openlibrary.org/b/id/14645936-L.jpg"
  },
  {
   "id": "426504",
@@ -272,7 +272,7 @@
   "dateAdded": "2025-06-10",
   "shelf": "read",
   "favorite": false,
-  "cover": ""
+  "cover": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/Weirdtales-1928-02-thecallofcthulhu.jpg/500px-Weirdtales-1928-02-thecallofcthulhu.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
  },
  {
   "id": "228646231",
@@ -338,7 +338,7 @@
   "dateAdded": "2025-07-26",
   "shelf": "read",
   "favorite": false,
-  "cover": ""
+  "cover": "https://covers.openlibrary.org/b/id/1099938-L.jpg"
  },
  {
   "id": "55542037",
@@ -448,7 +448,7 @@
   "dateAdded": "2025-04-16",
   "shelf": "read",
   "favorite": false,
-  "cover": ""
+  "cover": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Pieter_Bruegel_the_Elder_-_Landscape_with_the_Fall_of_Icarus_-_Brussels%2C_Royal_Museums_of_Fine_Arts_of_Belgium_-_Google_Arts_%26_Culture.jpg/500px-Pieter_Bruegel_the_Elder_-_Landscape_with_the_Fall_of_Icarus_-_Brussels%2C_Royal_Museums_of_Fine_Arts_of_Belgium_-_Google_Arts_%26_Culture.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
  },
  {
   "id": "3946814",
@@ -899,7 +899,7 @@
   "dateAdded": "2024-12-09",
   "shelf": "read",
   "favorite": false,
-  "cover": ""
+  "cover": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/BhagavadGita-19th-century-Illustrated-Sanskrit-Chapter_1.20.21.jpg/500px-BhagavadGita-19th-century-Illustrated-Sanskrit-Chapter_1.20.21.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
  },
  {
   "id": "18867922",
@@ -1229,7 +1229,7 @@
   "dateAdded": "2024-12-09",
   "shelf": "read",
   "favorite": false,
-  "cover": ""
+  "cover": "https://covers.openlibrary.org/b/id/376471-L.jpg"
  },
  {
   "id": "17690",
@@ -1273,7 +1273,7 @@
   "dateAdded": "2024-12-09",
   "shelf": "read",
   "favorite": false,
-  "cover": ""
+  "cover": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/Joyce_-_Dubliners%2C_1914_-_3690390_F.jpg/500px-Joyce_-_Dubliners%2C_1914_-_3690390_F.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
  },
  {
   "id": "47021",
@@ -1405,7 +1405,7 @@
   "dateAdded": "2024-12-09",
   "shelf": "read",
   "favorite": true,
-  "cover": ""
+  "cover": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/L%27%C3%89tranger_-_Albert_Camus.jpg/500px-L%27%C3%89tranger_-_Albert_Camus.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
  },
  {
   "id": "3836",
@@ -1416,7 +1416,7 @@
   "dateAdded": "2024-12-21",
   "shelf": "read",
   "favorite": false,
-  "cover": ""
+  "cover": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Title_page_first_edition_Don_Quijote.jpg/500px-Title_page_first_edition_Don_Quijote.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
  },
  {
   "id": "41733839",
@@ -1559,7 +1559,7 @@
   "dateAdded": "2024-12-27",
   "shelf": "read",
   "favorite": false,
-  "cover": ""
+  "cover": "https://covers.openlibrary.org/b/id/11616222-L.jpg"
  },
  {
   "id": "61439040",
@@ -1603,7 +1603,7 @@
   "dateAdded": "2024-12-21",
   "shelf": "read",
   "favorite": false,
-  "cover": ""
+  "cover": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Against_Method.jpg/500px-Against_Method.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
  },
  {
   "id": "584637",
@@ -1845,7 +1845,7 @@
   "dateAdded": "2024-12-21",
   "shelf": "read",
   "favorite": false,
-  "cover": ""
+  "cover": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8f/United_States_Declaration_of_Independence.jpg/500px-United_States_Declaration_of_Independence.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
  },
  {
   "id": "41817486",
@@ -2010,7 +2010,7 @@
   "dateAdded": "2024-12-21",
   "shelf": "read",
   "favorite": false,
-  "cover": ""
+  "cover": "https://covers.openlibrary.org/b/id/9781906-L.jpg"
  },
  {
   "id": "28195",
@@ -2021,7 +2021,7 @@
   "dateAdded": "2024-12-21",
   "shelf": "read",
   "favorite": false,
-  "cover": ""
+  "cover": "https://covers.openlibrary.org/b/id/4918575-L.jpg"
  },
  {
   "id": "28194",
@@ -2032,7 +2032,7 @@
   "dateAdded": "2024-12-21",
   "shelf": "read",
   "favorite": false,
-  "cover": ""
+  "cover": "https://covers.openlibrary.org/b/id/3330314-L.jpg"
  },
  {
   "id": "100464",
@@ -2109,7 +2109,7 @@
   "dateAdded": "2024-12-21",
   "shelf": "read",
   "favorite": false,
-  "cover": ""
+  "cover": "https://covers.openlibrary.org/b/id/10965678-L.jpg"
  },
  {
   "id": "1",
@@ -2340,7 +2340,7 @@
   "dateAdded": "2024-12-09",
   "shelf": "read",
   "favorite": false,
-  "cover": ""
+  "cover": "https://covers.openlibrary.org/b/id/10626869-L.jpg"
  },
  {
   "id": "2998",
@@ -2362,7 +2362,7 @@
   "dateAdded": "2024-12-09",
   "shelf": "read",
   "favorite": false,
-  "cover": ""
+  "cover": "https://covers.openlibrary.org/b/id/14627509-L.jpg"
  },
  {
   "id": "170448",
@@ -2450,7 +2450,7 @@
   "dateAdded": "2024-12-09",
   "shelf": "read",
   "favorite": false,
-  "cover": ""
+  "cover": "https://covers.openlibrary.org/b/id/10613020-L.jpg"
  },
  {
   "id": "5043",
@@ -2483,7 +2483,7 @@
   "dateAdded": "2024-12-09",
   "shelf": "read",
   "favorite": false,
-  "cover": ""
+  "cover": "https://covers.openlibrary.org/b/id/967823-L.jpg"
  },
  {
   "id": "30141182",
@@ -2505,7 +2505,7 @@
   "dateAdded": "2024-12-09",
   "shelf": "read",
   "favorite": false,
-  "cover": ""
+  "cover": "https://covers.openlibrary.org/b/id/778600-L.jpg"
  },
  {
   "id": "44492285",
@@ -2549,7 +2549,7 @@
   "dateAdded": "2024-12-09",
   "shelf": "read",
   "favorite": false,
-  "cover": ""
+  "cover": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/Gutenberg_Bible%2C_Lenox_Copy%2C_New_York_Public_Library%2C_2009._Pic_01.jpg/500px-Gutenberg_Bible%2C_Lenox_Copy%2C_New_York_Public_Library%2C_2009._Pic_01.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
  },
  {
   "id": "6759",
