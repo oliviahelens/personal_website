@@ -74,6 +74,7 @@ export const ARTISTS: ArtistRef[] = [
       { title: 'Shoshone Falls, Snake River, Idaho', source: 'commons', file: 'Shoshone_Falls_Idaho_Thomas_Moran.jpeg', note: 'watercolor' },
       { title: 'Sunset at Sea', year: 'c. 1906', source: 'commons', file: 'Brooklyn_Museum_-_Sunset_at_Sea_-_Thomas_Moran_-_overall.jpg' },
       { title: 'Green River, Wyoming', year: '1883', source: 'commons', file: 'Green_River,_Wyoming_by_Thomas_Moran,_1883.jpg' },
+      { title: 'Grand Canyon with Rainbow', source: 'commons', file: 'Thomas_Moran_-_Grand_Canyon_with_Rainbow.jpg' },
     ],
   },
   {
