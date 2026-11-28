@@ -1,6 +1,6 @@
 // Film & TV posters, pulled at build time from The Movie Database (TMDB).
 //
-// Like artwork.ts and goodreads.ts, this fetches on build and fails soft: a
+// Like artwork.ts, this fetches on build and fails soft: a
 // title that doesn't resolve (or an upstream hiccup) simply renders without a
 // cover instead of breaking the page.
 //

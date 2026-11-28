@@ -1,6 +1,6 @@
 // Favorite artworks, pulled at build time from open collections.
 //
-// This mirrors the Goodreads integration in goodreads.ts: we fetch on build and
+// Like watching.ts, we fetch on build and
 // fail soft, so an upstream hiccup never breaks the page. The curated list lives
 // in favorites.ts (artists, each with 1–4 works); this file turns each work into
 // a displayable Artwork from one of these sources:

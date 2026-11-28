@@ -14,7 +14,6 @@
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.2",
-    "astro": "^6.3.1",
-    "fast-xml-parser": "^5.7.3"
+    "astro": "^6.3.1"
   }
 }
