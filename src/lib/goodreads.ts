@@ -6,6 +6,8 @@
 // src/data/books.json (with Open Library covers), and this file reads that.
 
 import data from '../data/books.json';
+// Goodreads IDs of books kept on Goodreads but left off this page.
+import hidden from '../data/hidden-books.json';
 
 export interface Book {
   title: string;
@@ -59,7 +61,8 @@ export interface ReadingShelves {
 }
 
 export async function fetchReadingShelves(): Promise<ReadingShelves> {
-  const rows = data as Row[];
+  const skip = new Set((hidden as { id: string }[]).map((h) => h.id));
+  const rows = (data as Row[]).filter((r) => !skip.has(r.id));
   if (!rows.length) console.warn('[books] src/data/books.json is empty');
   const pick = (f: (r: Row) => boolean) => rows.filter(f).map(toBook);
   return {
