@@ -1,0 +1,177 @@
+---
+import Base from '../layouts/Base.astro';
+import { geoNaturalEarth1, geoPath } from 'd3-geo';
+import { feature } from 'topojson-client';
+import world from 'world-atlas/countries-110m.json';
+import usa from 'us-atlas/states-albers-10m.json';
+import { countries, states } from '../data/travels';
+
+// Both maps are drawn here at build time into plain SVG, so the page ships no
+// map library and the colours come straight from the theme's CSS variables.
+
+// ---- world ------------------------------------------------------------------
+const W = 960, H = 470;
+const worldShapes = (feature(world as any, (world as any).objects.countries) as any).features
+  .filter((f: any) => f.properties.name !== 'Antarctica');
+const projection = geoNaturalEarth1().fitSize([W, H], { type: 'FeatureCollection', features: worldShapes });
+const worldPath = geoPath(projection).digits(1);
+
+const visitedAtlas = new Map(countries.map((c) => [c.atlas ?? c.name, c.name]));
+const worldPaths = worldShapes.map((f: any) => ({
+  d: worldPath(f) ?? '',
+  label: visitedAtlas.get(f.properties.name) ?? f.properties.name,
+  visited: visitedAtlas.has(f.properties.name),
+}));
+const dots = countries
+  .filter((c) => c.dot)
+  .map((c) => {
+    const [x, y] = projection(c.dot!)!;
+    return { x: x.toFixed(1), y: y.toFixed(1), label: c.name };
+  });
+
+// ---- United States (pre-projected Albers, with Alaska and Hawaii inset) -----
+const usPath = geoPath().digits(1);
+const visitedStates = new Set(states);
+const statePaths = (feature(usa as any, (usa as any).objects.states) as any).features.map((f: any) => ({
+  d: usPath(f) ?? '',
+  label: f.properties.name,
+  visited: visitedStates.has(f.properties.name),
+}));
+
+const countryNames = countries.map((c) => c.name).sort((a, b) => a.localeCompare(b));
+const stateNames = [...states].sort((a, b) => a.localeCompare(b));
+---
+<Base
+  title="Travels — Olivia H. Scharfman"
+  description="Places Olivia H. Scharfman has been — countries around the world and states in the US."
+>
+  <h1>Travels</h1>
+
+  <section class="trip">
+    <h2>The world <span class="count">{countries.length} countries</span></h2>
+    <svg class="map" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`World map with ${countries.length} visited countries shaded`}>
+      {worldPaths.map((p: any) => (
+        <path d={p.d} class={p.visited ? 'on' : undefined} data-place={p.visited ? p.label : undefined}>
+          <title>{p.label}</title>
+        </path>
+      ))}
+      {dots.map((d) => (
+        <circle cx={d.x} cy={d.y} r="3.5" class="dot" data-place={d.label}><title>{d.label}</title></circle>
+      ))}
+    </svg>
+    <ul class="places">
+      {countryNames.map((n) => <li tabindex="0" data-place={n}>{n}</li>)}
+    </ul>
+  </section>
+
+  <section class="trip">
+    <h2>The United States <span class="count">{states.length} of 50 states</span></h2>
+    <svg class="map" viewBox="0 0 975 610" role="img" aria-label={`US map with ${states.length} visited states shaded`}>
+      {statePaths.map((p: any) => (
+        <path d={p.d} class={p.visited ? 'on' : undefined} data-place={p.visited ? p.label : undefined}>
+          <title>{p.label}</title>
+        </path>
+      ))}
+    </svg>
+    <ul class="places">
+      {stateNames.map((n) => <li tabindex="0" data-place={n}>{n}</li>)}
+    </ul>
+  </section>
+</Base>
+
+<style>
+  .trip { margin: 2rem 0 3rem; }
+
+  h2 {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .count {
+    font-size: 0.85rem;
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  .map {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 0.75rem 0 1rem;
+  }
+  .map path {
+    fill: var(--rule);
+    stroke: var(--bg);
+    stroke-width: 0.6;
+    stroke-linejoin: round;
+    transition: fill 0.15s, opacity 0.15s;
+  }
+  .map path.on {
+    fill: var(--fg);
+    opacity: 0.72;
+  }
+  .map .dot {
+    fill: var(--fg);
+    stroke: var(--bg);
+    stroke-width: 1.2;
+  }
+  .map path.on:hover,
+  .map .hi {
+    opacity: 1;
+  }
+  .map path.hi { fill: var(--fg); }
+  .map .dot.hi { r: 6; }
+
+  .places {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 0;
+    font-size: 0.95rem;
+    line-height: 1.6;
+  }
+  .places li {
+    cursor: default;
+    color: var(--fg);
+  }
+  .places li:not(:last-child)::after {
+    content: '·';
+    color: var(--muted);
+    margin: 0 0.45rem;
+  }
+  .places li:hover,
+  .places li:focus,
+  .places li.hi {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    outline: none;
+  }
+</style>
+
+<script>
+  // Hover or tap a name to light it up on the map, and vice versa.
+  document.querySelectorAll<HTMLElement>('.trip').forEach((trip) => {
+    const all = trip.querySelectorAll<SVGElement | HTMLElement>('[data-place]');
+    let current = '';
+    const show = (name: string) => {
+      current = name;
+      all.forEach((el) => el.classList.toggle('hi', el.dataset.place === name));
+    };
+    trip.addEventListener('pointerover', (e) => {
+      const el = (e.target as Element).closest<HTMLElement>('[data-place]');
+      if (el) show(el.dataset.place!);
+    });
+    trip.addEventListener('pointerleave', () => show(''));
+    trip.addEventListener('focusin', (e) => {
+      const el = (e.target as Element).closest<HTMLElement>('[data-place]');
+      if (el) show(el.dataset.place!);
+    });
+    trip.addEventListener('click', (e) => {
+      const el = (e.target as Element).closest<HTMLElement>('[data-place]');
+      if (el) show(current === el.dataset.place ? '' : el.dataset.place!);
+    });
+  });
+</script>
