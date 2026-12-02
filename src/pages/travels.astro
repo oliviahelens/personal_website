@@ -38,6 +38,27 @@ const statePaths = (feature(usa as any, (usa as any).objects.states) as any).fea
   visited: visitedStates.has(f.properties.name),
 }));
 
+// ---- engraved fill for visited places ---------------------------------------
+// Diagonal strokes that thicken from the top of the map to the bottom, so the
+// shading reads as a textured gradient rather than a flat block of colour. Each
+// stroke is a thin trapezoid, which lets its width change along its length.
+// It is one pattern tile the size of the whole map, so the strokes run on
+// unbroken across borders, as if the visited places were cut from one plate.
+function hatch(w: number, h: number, gap = 3.4, top = 0.8, bottom = 2.4) {
+  const step = gap * Math.SQRT2; // spacing along x for 45° strokes
+  const t = (width: number) => (width / 2) * Math.SQRT2; // half-width along x
+  const tt = t(top), tb = t(bottom);
+  const f = (n: number) => n.toFixed(1);
+  let d = '';
+  // Strokes run "/" along x + y = c: bottom end at x = c - h, top end at x = c.
+  for (let c = step / 2; c < w + h; c += step) {
+    d += `M${f(c - h - tb)} ${h}L${f(c - tt)} 0H${f(c + tt)}L${f(c - h + tb)} ${h}Z`;
+  }
+  return d;
+}
+const worldHatch = hatch(W, H);
+const usHatch = hatch(975, 610);
+
 const countryNames = countries.map((c) => c.name).sort((a, b) => a.localeCompare(b));
 const stateNames = [...states].sort((a, b) => a.localeCompare(b));
 ---
@@ -49,7 +70,13 @@ const stateNames = [...states].sort((a, b) => a.localeCompare(b));
 
   <section class="trip">
     <h2>The world <span class="count">{countries.length} countries</span></h2>
-    <svg class="map" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`World map with ${countries.length} visited countries shaded`}>
+    <svg class="map world" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`World map with ${countries.length} visited countries shaded`}>
+      <defs>
+        <pattern id="hatch-world" patternUnits="userSpaceOnUse" width={W} height={H}>
+          <rect class="tint" width={W} height={H} />
+          <path class="ink" d={worldHatch} />
+        </pattern>
+      </defs>
       {worldPaths.map((p: any) => (
         <path d={p.d} class={p.visited ? 'on' : undefined} data-place={p.visited ? p.label : undefined}>
           <title>{p.label}</title>
@@ -66,7 +93,13 @@ const stateNames = [...states].sort((a, b) => a.localeCompare(b));
 
   <section class="trip">
     <h2>The United States <span class="count">{states.length} of 50 states</span></h2>
-    <svg class="map" viewBox="0 0 975 610" role="img" aria-label={`US map with ${states.length} visited states shaded`}>
+    <svg class="map us" viewBox="0 0 975 610" role="img" aria-label={`US map with ${states.length} visited states shaded`}>
+      <defs>
+        <pattern id="hatch-us" patternUnits="userSpaceOnUse" width="975" height="610">
+          <rect class="tint" width="975" height="610" />
+          <path class="ink" d={usHatch} />
+        </pattern>
+      </defs>
       {statePaths.map((p: any) => (
         <path d={p.d} class={p.visited ? 'on' : undefined} data-place={p.visited ? p.label : undefined}>
           <title>{p.label}</title>
@@ -107,20 +140,17 @@ const stateNames = [...states].sort((a, b) => a.localeCompare(b));
     stroke-linejoin: round;
     transition: fill 0.15s, opacity 0.15s;
   }
-  .map path.on {
-    fill: var(--fg);
-    opacity: 0.72;
-  }
+  .map.world path.on { fill: url(#hatch-world); }
+  .map.us path.on { fill: url(#hatch-us); }
+  .map pattern .tint { fill: var(--fg); opacity: 0.3; }
+  .map pattern .ink { fill: var(--fg); }
   .map .dot {
     fill: var(--fg);
     stroke: var(--bg);
     stroke-width: 1.2;
   }
-  .map path.on:hover,
-  .map .hi {
-    opacity: 1;
-  }
-  .map path.hi { fill: var(--fg); }
+  /* Hovered or named in the list: the engraving fills in solid. */
+  .map path.on.hi { fill: var(--fg); }
   .map .dot.hi { r: 6; }
 
   .places {
