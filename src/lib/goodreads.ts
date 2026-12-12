@@ -8,6 +8,7 @@
 import data from '../data/books.json';
 // Goodreads IDs of books kept on Goodreads but left off this page.
 import hidden from '../data/hidden-books.json';
+import { coverFor } from './images';
 
 export interface Book {
   title: string;
@@ -41,7 +42,7 @@ const toBook = (r: Row): Book => ({
   title: r.title,
   author: r.author,
   link: `https://www.goodreads.com/book/show/${r.id}`,
-  cover: r.cover,
+  cover: coverFor(r.cover),
   rating: r.rating,
   readAt: toDate(r.readAt),
   dateAdded: toDate(r.dateAdded),

@@ -35,6 +35,15 @@ jobs:
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
+      # Shrunk book covers and artwork variants (scripts/optimize-images.mjs),
+      # kept between builds so the daily rebuild doesn't refetch ~200 covers.
+      - name: Cache optimized images
+        uses: actions/cache@v4
+        with:
+          path: public/_optimized
+          key: optimized-images-${{ hashFiles('src/data/books.json', 'public/artwork/**', 'public/covers/**', 'scripts/optimize-images.mjs') }}
+          restore-keys: optimized-images-
+
       - name: Build
         run: npm run build
         env:

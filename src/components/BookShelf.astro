@@ -20,7 +20,7 @@ const stars = (n: number) =>
         <li class="book">
           <a class="cover" href={book.link}>
             {book.cover ? (
-              <img src={book.cover} alt={`Cover of ${book.title}`} loading="lazy" />
+              <img src={book.cover} alt={`Cover of ${book.title}`} loading="lazy" decoding="async" />
             ) : (
               <span class="cover-fallback">{book.title}</span>
             )}

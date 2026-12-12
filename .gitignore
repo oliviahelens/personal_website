@@ -22,3 +22,7 @@ pnpm-debug.log*
 
 # jetbrains setting folder
 .idea/
+
+# images generated at build by scripts/optimize-images.mjs
+public/_optimized/
+src/data/optimized-images.json

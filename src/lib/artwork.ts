@@ -18,15 +18,15 @@
 
 import { existsSync } from 'node:fs';
 import { resolve as resolvePath } from 'node:path';
+import { localImage, type Sized } from './images';
 
-export interface Artwork {
+export interface Artwork extends Sized {
   title: string;
   artist: string;
   date: string;
-  image: string;
   link: string; // page for the work; empty means render without a link
   source: string; // human label, e.g. "The Met"
-  panels?: { image: string; title: string }[]; // multi-panel set → sub-grid
+  panels?: (Sized & { title: string })[]; // multi-panel set → sub-grid
 }
 
 export type Source = 'commons' | 'met' | 'aic' | 'wikipedia' | 'direct' | 'local' | 'link';
@@ -93,7 +93,11 @@ const COMMONS = 'https://commons.wikimedia.org/w/api.php';
 
 interface ImageInfo {
   thumburl?: string;
+  thumbwidth?: number;
+  thumbheight?: number;
   url?: string;
+  width?: number;
+  height?: number;
   descriptionurl?: string;
 }
 
@@ -109,16 +113,42 @@ function rankedPages(res: CommonsResp | null): ImageInfoPage[] {
   return Object.values(res?.query?.pages ?? {}).sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
 }
 
-function firstImage(pages: ImageInfoPage[]): { image: string; link: string } | null {
-  const info = pages[0]?.imageinfo?.[0];
-  const image = info?.thumburl || info?.url;
-  return image ? { image, link: info?.descriptionurl || '' } : null;
+// Wikimedia serves thumbnails only at a set of standard widths (any other width
+// is refused), so a srcset offers the smaller standard steps of the same file.
+const THUMB_STEPS = [500, 960];
+function thumbSrcset(url: string): string | undefined {
+  // The width in the URL is the real one: Wikimedia rounds a requested width
+  // up to the next standard step (1000 → 1280).
+  const width = Number(url.match(/\/(\d+)px-[^/?]+(\?|$)/)?.[1]);
+  if (!width) return undefined; // the original file, not a thumbnail
+  const steps = THUMB_STEPS.filter((w) => w < width);
+  if (!steps.length) return undefined;
+  const at = (w: number) => url.replace(/\/\d+px-([^/?]+)/, `/${w}px-$1`);
+  return [...steps.map((w) => `${at(w)} ${w}w`), `${url} ${width}w`].join(', ');
 }
 
-async function commonsThumb(file: string, width: number): Promise<{ image: string; link: string } | null> {
+function sized(info: ImageInfo | undefined): Sized | null {
+  if (info?.thumburl && info.thumbwidth) {
+    return {
+      image: info.thumburl,
+      srcset: thumbSrcset(info.thumburl),
+      width: info.thumbwidth,
+      height: info.thumbheight,
+    };
+  }
+  return info?.url ? { image: info.url, width: info.width, height: info.height } : null;
+}
+
+function firstImage(pages: ImageInfoPage[]): (Sized & { link: string }) | null {
+  const info = pages[0]?.imageinfo?.[0];
+  const img = sized(info);
+  return img ? { ...img, link: info?.descriptionurl || '' } : null;
+}
+
+async function commonsThumb(file: string, width: number): Promise<(Sized & { link: string }) | null> {
   const params = new URLSearchParams({
     action: 'query', format: 'json', redirects: '1',
-    prop: 'imageinfo', iiprop: 'url', iiurlwidth: String(width),
+    prop: 'imageinfo', iiprop: 'url|size', iiurlwidth: String(width),
     titles: file.startsWith('File:') ? file : `File:${file}`,
   });
   return firstImage(rankedPages(await getJson<CommonsResp>(`${COMMONS}?${params}`)));
@@ -126,27 +156,27 @@ async function commonsThumb(file: string, width: number): Promise<{ image: strin
 
 // Best-effort: the top file-namespace search hit on Commons. For works whose
 // exact file wasn't pinned — these should be eyeballed on the preview build.
-async function commonsSearch(query: string, width: number): Promise<{ image: string; link: string } | null> {
+async function commonsSearch(query: string, width: number): Promise<(Sized & { link: string }) | null> {
   const params = new URLSearchParams({
     action: 'query', format: 'json',
     generator: 'search', gsrsearch: query, gsrnamespace: '6', gsrlimit: '1',
-    prop: 'imageinfo', iiprop: 'url', iiurlwidth: String(width),
+    prop: 'imageinfo', iiprop: 'url|size', iiurlwidth: String(width),
   });
   return firstImage(rankedPages(await getJson<CommonsResp>(`${COMMONS}?${params}`)));
 }
 
 // The file members of a Commons category, as panels for a multi-panel set.
-async function commonsCategoryPanels(category: string, width: number): Promise<{ image: string; title: string }[]> {
+async function commonsCategoryPanels(category: string, width: number): Promise<(Sized & { title: string })[]> {
   const params = new URLSearchParams({
     action: 'query', format: 'json',
     generator: 'categorymembers', gcmtype: 'file', gcmlimit: '8',
     gcmtitle: category.startsWith('Category:') ? category : `Category:${category}`,
-    prop: 'imageinfo', iiprop: 'url', iiurlwidth: String(width),
+    prop: 'imageinfo', iiprop: 'url|size', iiurlwidth: String(width),
   });
   return rankedPages(await getJson<CommonsResp>(`${COMMONS}?${params}`))
-    .map((p) => p.imageinfo?.[0]?.thumburl || p.imageinfo?.[0]?.url)
-    .filter((img): img is string => !!img)
-    .map((image) => ({ image, title: '' }));
+    .map((p) => sized(p.imageinfo?.[0]))
+    .filter((img): img is Sized => img !== null)
+    .map((img) => ({ ...img, title: '' }));
 }
 
 async function resolveCommons(work: WorkRef, artist: string): Promise<Artwork | null> {
@@ -160,10 +190,10 @@ async function resolveCommons(work: WorkRef, artist: string): Promise<Artwork | 
           await Promise.all(
             (work.panels ?? []).map(async (p) => {
               const r = await commonsThumb(p.file, 700);
-              return r ? { image: r.image, title: p.title || '' } : null;
+              return r ? { ...r, title: p.title || '' } : null;
             }),
           )
-        ).filter((x): x is { image: string; title: string } => x !== null);
+        ).filter((x) => x !== null);
     if (!panels.length) return null;
     return { ...base, image: panels[0].image, link: work.link || '', panels };
   }
@@ -174,7 +204,7 @@ async function resolveCommons(work: WorkRef, artist: string): Promise<Artwork | 
     : work.search
       ? await commonsSearch(work.search, 1000)
       : null;
-  return r ? { ...base, image: r.image, link: work.link || r.link } : null;
+  return r ? { ...base, ...r, link: work.link || r.link } : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -284,17 +314,21 @@ async function resolveWikipedia(work: WorkRef, artist: string): Promise<Artwork 
     pithumbsize: '1000',
     titles: article,
   });
+  type Img = { source: string; width?: number; height?: number };
   const res = await getJson<{
-    query?: { pages?: Record<string, { title: string; fullurl?: string; thumbnail?: { source: string }; original?: { source: string } }> };
+    query?: { pages?: Record<string, { title: string; fullurl?: string; thumbnail?: Img; original?: Img }> };
   }>(`${WIKI}?${params}`);
   const page = Object.values(res?.query?.pages ?? {})[0];
-  const image = page?.thumbnail?.source || page?.original?.source;
-  if (!image) return null;
+  const img = page?.thumbnail || page?.original;
+  if (!img?.source) return null;
   return {
     title: work.title || page?.title || article,
     artist,
     date: work.year || '',
-    image,
+    image: img.source,
+    srcset: thumbSrcset(img.source),
+    width: img.width,
+    height: img.height,
     link: page?.fullurl || `https://en.wikipedia.org/wiki/${encodeURIComponent(article)}`,
     source: 'Wikimedia Commons',
   };
@@ -335,7 +369,7 @@ function resolveLocal(work: WorkRef, artist: string): Artwork | null {
     console.warn(`[artwork] local image not added yet, skipping: ${work.image} (${artist})`);
     return null;
   }
-  return { title: work.title, artist, date: work.year || '', image: url, link: work.link || '', source: '' };
+  return { title: work.title, artist, date: work.year || '', ...localImage(url), link: work.link || '', source: '' };
 }
 
 // Link-out — an in-copyright work we can't host. Show a card pointing to the
@@ -346,7 +380,7 @@ function resolveLink(work: WorkRef, artist: string): Artwork {
   const link =
     work.link || `https://en.wikipedia.org/wiki/Special:Search?go=Go&search=${encodeURIComponent(query)}`;
   const url = work.image ? findLocal(work.image) : null;
-  return { title: work.title, artist, date: work.year || '', image: url || '', link, source: '' };
+  return { title: work.title, artist, date: work.year || '', ...(url ? localImage(url) : { image: '' }), link, source: '' };
 }
 
 // ---------------------------------------------------------------------------

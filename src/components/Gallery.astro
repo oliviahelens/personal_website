@@ -1,5 +1,6 @@
 ---
 import type { Artwork } from '../lib/artwork';
+import { ART_SIZES, PANEL_SIZES } from '../lib/images';
 
 interface Props {
   artworks: Artwork[];
@@ -16,24 +17,24 @@ const { artworks } = Astro.props;
             <a class="art-link" href={art.link}>
               <div class="panels">
                 {art.panels.map((p) => (
-                  <img src={p.image} alt={`${art.title}${p.title ? ` — ${p.title}` : ''}`} loading="lazy" />
+                  <img src={p.image} srcset={p.srcset} sizes={p.srcset && PANEL_SIZES} width={p.width} height={p.height} alt={`${art.title}${p.title ? ` — ${p.title}` : ''}`} loading="lazy" decoding="async" />
                 ))}
               </div>
             </a>
           ) : (
             <div class="panels">
               {art.panels.map((p) => (
-                <img src={p.image} alt={`${art.title}${p.title ? ` — ${p.title}` : ''}`} loading="lazy" />
+                <img src={p.image} srcset={p.srcset} sizes={p.srcset && PANEL_SIZES} width={p.width} height={p.height} alt={`${art.title}${p.title ? ` — ${p.title}` : ''}`} loading="lazy" decoding="async" />
               ))}
             </div>
           )
         ) : art.image ? (
           art.link ? (
             <a class="art-link" href={art.link}>
-              <img src={art.image} alt={`${art.title} — ${art.artist}`} loading="lazy" />
+              <img src={art.image} srcset={art.srcset} sizes={art.srcset && ART_SIZES} width={art.width} height={art.height} alt={`${art.title} — ${art.artist}`} loading="lazy" decoding="async" />
             </a>
           ) : (
-            <img src={art.image} alt={`${art.title} — ${art.artist}`} loading="lazy" />
+            <img src={art.image} srcset={art.srcset} sizes={art.srcset && ART_SIZES} width={art.width} height={art.height} alt={`${art.title} — ${art.artist}`} loading="lazy" decoding="async" />
           )
         ) : art.link ? (
           <a class="art-link placeholder" href={art.link}>

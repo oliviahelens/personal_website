@@ -3,6 +3,7 @@ import Base from '../layouts/Base.astro';
 import Gallery from '../components/Gallery.astro';
 import { fetchGallery } from '../lib/artwork';
 import { ARTISTS } from '../lib/favorites';
+import { ART_SIZES, localImage } from '../lib/images';
 
 const artworks = await fetchGallery(ARTISTS);
 
@@ -60,7 +61,7 @@ const ownWork = [
     alt: 'Painting of waves breaking on coastal rocks below a bluff, birds over the sea',
     caption: 'Half Moon Bay, 2020',
   },
-];
+].map((p) => ({ ...p, ...localImage(p.src) }));
 ---
 <Base
   title="Gallery — Olivia H. Scharfman"
@@ -93,7 +94,8 @@ const ownWork = [
     <div class="gallery">
       {ownWork.map((p) => (
         <figure class="artwork">
-          <img src={p.src} alt={p.alt} loading="lazy" />
+          <img src={p.image} srcset={p.srcset} sizes={p.srcset && ART_SIZES} width={p.width}
+            height={p.height} alt={p.alt} loading="lazy" decoding="async" />
           <figcaption>{p.caption}</figcaption>
         </figure>
       ))}

@@ -17,6 +17,15 @@ npm run preview  # preview the production build
 
 Edit `src/pages/index.astro`.
 
+## Images
+
+`npm run build` first runs `scripts/optimize-images.mjs`. It downloads each
+book cover once, shrinks it to a small WebP, and serves it from this site.
+(Open Library covers are slow to load straight from Open Library.) It also
+makes WebP copies of `public/artwork` at a few widths. The output goes to
+`public/_optimized/`, which is gitignored and cached by the deploy workflow.
+If a cover can't be fetched, the page uses the original URL instead.
+
 ## Analytics
 
 Visitor and link-click tracking uses [GoatCounter](https://www.goatcounter.com)
