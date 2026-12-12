@@ -138,6 +138,13 @@ body {
 .sidebar .links a:hover { color: var(--fg); }
 .sidebar .links a[aria-current='page'] { color: var(--fg); }
 
+/* Grouped only for the phone layout; on desktop its links are part of the
+   column like the rest. */
+.sidebar .elsewhere { display: contents; }
+
+/* On phones the same links sit at the foot of the page instead (below). */
+.page-foot { display: none; }
+
 .sidebar .links .divider {
   height: 1px;
   background: var(--rule);
@@ -172,20 +179,39 @@ main {
   /* The portrait is a desktop flourish; on a phone it only pushes the page
      down, so the header is links alone. */
   .sidebar .portrait { display: none; }
+  /* Open, the nav is a two-column list of the site's pages (aligned rows, a
+     hairline under each, a fingertip-tall target) rather than links wrapping
+     like a sentence. Socials and contact move to the foot of the page. */
   .sidebar .links {
-    flex-direction: row;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 1.5rem;
+    font-size: 1.08em;
+  }
+  .sidebar .links a {
+    padding: 0.62rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .sidebar .links .divider,
+  .sidebar .elsewhere { display: none; }
+  .sidebar .links a[aria-current='page'] { border-bottom-color: var(--fg); }
+
+  .page-foot {
+    display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem 0.95rem;
+    gap: 0.2rem 1.1rem;
+    margin-top: 3.5rem;
+    padding-top: 1.1rem;
+    border-top: 1px solid var(--rule);
+    font-size: 0.85rem;
   }
-  .sidebar .links .divider {
-    flex-basis: 100%;
-    height: 0;
-    background: none;
-    margin: 0;
+  .page-foot a {
+    padding: 0.3rem 0;
+    color: var(--muted);
+    text-decoration: none;
   }
-  /* The rule above "Home" separates the portrait from the links; with the
-     portrait gone there is nothing above it to separate. */
-  .sidebar .links .divider:first-child { display: none; }
+  .page-foot a:hover,
+  .page-foot a[aria-current='page'] { color: var(--fg); }
 
   /* The whole nav collapses behind a toggle labelled with the current page. */
   .sidebar .menu > summary {
@@ -213,18 +239,23 @@ main {
 
   .sidebar .menu[open] .links { margin-top: 0.6rem; }
 
-  /* Switch to the right of the menu label, sharing its row. */
+  /* Switch to the right of the menu label, sharing its row. It is laid over
+     the end of that row rather than given a column of its own, so the open
+     list can use the full width beneath it. */
   .sidebar .nav-row {
+    position: relative;
     flex-direction: row;
     align-items: flex-start;
-    gap: 1rem;
   }
   .sidebar .nav-row .menu {
     flex: 1 1 auto;
     min-width: 0;
   }
+  .sidebar .nav-row .menu > summary { padding-right: 3.5rem; }
   .sidebar .nav-row .theme-toggle {
-    flex: 0 0 auto;
+    position: absolute;
+    top: 0;
+    right: 0;
     width: auto;
     /* Lines the knob up with the menu label, which sits lower thanks to the
        taller tap target on its row. */

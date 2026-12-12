@@ -94,9 +94,11 @@ const menuLabel = current ? current.label : 'Menu';
               <a href={l.href} aria-current={isCurrent(l.href) ? 'page' : undefined}>{l.label}</a>
             ))}
             <span class="divider" role="presentation"></span>
-            {elsewhere.map((l) => (
-              <a href={l.href} aria-current={isCurrent(l.href) ? 'page' : undefined}>{l.label}</a>
-            ))}
+            <div class="elsewhere">
+              {elsewhere.map((l) => (
+                <a href={l.href} aria-current={isCurrent(l.href) ? 'page' : undefined}>{l.label}</a>
+              ))}
+            </div>
           </nav>
         </details>
         <!-- Runs inline, right after the element, so the menu is already closed
@@ -116,6 +118,13 @@ const menuLabel = current ? current.label : 'Menu';
       </aside>
       <main>
         <slot />
+        <!-- Phones only: the sidebar's socials and contact links, moved out of
+             the menu so it lists just the site's pages. -->
+        <footer class="page-foot">
+          {elsewhere.map((l) => (
+            <a href={l.href} aria-current={isCurrent(l.href) ? 'page' : undefined}>{l.label}</a>
+          ))}
+        </footer>
       </main>
     </div>
   </body>
