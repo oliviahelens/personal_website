@@ -18,15 +18,23 @@
    small text this token carries here — the sidebar nav, book authors, artwork
    captions and ratings. On the blog that grey sets bylines only. Both themes'
    muted tones are instead solved to about 5:1 against their own background,
-   on the same hue. */
+   on the same hue.
+
+   The two accents and the warmer rule are sampled from Mucha's Summer on the
+   home page: --accent is the teal-sage between its water and leaves (link
+   underlines at rest), --poppy the flowers in her hair (a link under the
+   pointer, the current page, the theme knob). Each is set to about 5:1 or better against
+   its own background. */
 :root {
   --measure: 42rem;
   color-scheme: light;
   --bg: #fffbec;
   --fg: #575336;
   --muted: #6e6b5a;
-  --rule: #e7e2d4;
+  --rule: #ecdcb6;
   --link: #575336;
+  --accent: #457365;
+  --poppy: #b5372b;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -35,8 +43,10 @@
     --bg: #1f1d14;
     --fg: #fffbec;
     --muted: #948c71;
-    --rule: #333024;
+    --rule: #3d3424;
     --link: #fffbec;
+    --accent: #8fb3a8;
+    --poppy: #e0705f;
   }
 }
 
@@ -45,9 +55,13 @@
   --bg: #1f1d14;
   --fg: #fffbec;
   --muted: #948c71;
-  --rule: #333024;
+  --rule: #3d3424;
   --link: #fffbec;
+  --accent: #8fb3a8;
+  --poppy: #e0705f;
 }
+
+::selection { background: #eac18f99; }
 
 @font-face {
   font-family: 'EB Garamond';
@@ -135,8 +149,8 @@ body {
 }
 
 .sidebar .links a { color: var(--muted); }
-.sidebar .links a:hover { color: var(--fg); }
-.sidebar .links a[aria-current='page'] { color: var(--fg); }
+.sidebar .links a:hover { color: var(--poppy); }
+.sidebar .links a[aria-current='page'] { color: var(--poppy); }
 
 /* Grouped only for the phone layout; on desktop its links are part of the
    column like the rest. */
@@ -194,7 +208,7 @@ main {
   }
   .sidebar .links .divider,
   .sidebar .elsewhere { display: none; }
-  .sidebar .links a[aria-current='page'] { border-bottom-color: var(--fg); }
+  .sidebar .links a[aria-current='page'] { border-bottom-color: var(--poppy); }
 
   .page-foot {
     display: flex;
@@ -212,7 +226,7 @@ main {
     text-decoration: none;
   }
   .page-foot a:hover,
-  .page-foot a[aria-current='page'] { color: var(--fg); }
+  .page-foot a[aria-current='page'] { color: var(--poppy); }
 
   /* The whole nav collapses behind a toggle labelled with the current page. */
   .sidebar .menu > summary {
@@ -283,10 +297,15 @@ p { margin: 0 0 1.25rem; }
 a {
   color: var(--link);
   text-decoration: underline;
+  text-decoration-color: var(--accent);
   text-decoration-thickness: 0.5px;
   text-underline-offset: 3px;
 }
-a:hover { text-decoration-thickness: 1.5px; }
+a:hover {
+  color: var(--poppy);
+  text-decoration-color: var(--poppy);
+  text-decoration-thickness: 1.5px;
+}
 
 .shelf { margin: 2.5rem 0; }
 

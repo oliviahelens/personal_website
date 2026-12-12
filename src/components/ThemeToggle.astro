@@ -72,7 +72,7 @@
     width: var(--knob);
     height: var(--knob);
     border-radius: 50%;
-    box-shadow: inset 0 0 0 calc(var(--knob) / 2 + 1px) var(--fg);
+    box-shadow: inset 0 0 0 calc(var(--knob) / 2 + 1px) var(--poppy);
     transition: transform 0.28s ease, box-shadow 0.28s ease;
   }
 
@@ -81,7 +81,7 @@
     transform: translateX(
       calc(var(--track-w) - 2 * var(--edge) - var(--knob) - 2 * var(--inset))
     );
-    box-shadow: inset 0.22rem -0.22rem 0 0 var(--fg);
+    box-shadow: inset 0.22rem -0.22rem 0 0 var(--poppy);
   }
 
   @media (prefers-reduced-motion: reduce) {
