@@ -14,9 +14,12 @@
 //   https://api.themoviedb.org/3/search/tv?query=<title>
 //
 // `poster_path` is a relative path; prefix it with the image CDN and a size.
+// Posters show at ~110–160px wide, so the page offers TMDB's 185/342/500px
+// sizes and lets the browser take the smallest that's sharp on its screen.
 
 const TMDB = 'https://api.themoviedb.org/3';
-const IMG = 'https://image.tmdb.org/t/p/w500';
+const IMG = 'https://image.tmdb.org/t/p';
+const SIZES = [185, 342, 500]; // TMDB's poster widths (w92 … w780)
 const TOKEN = process.env.TMDB_READ_TOKEN;
 
 export type WatchMedia = 'movie' | 'tv';
@@ -24,7 +27,12 @@ export type WatchMedia = 'movie' | 'tv';
 export interface WatchItem {
   title: string;
   cover: string | null; // poster URL, or null when nothing resolved
+  srcset?: string;
 }
+
+// Rendered poster width (see ul.watch-grid in global.css): two across on
+// narrow phones, otherwise at most ~140px.
+export const POSTER_SIZES = '(max-width: 26rem) calc(50vw - 2.125rem), 9rem';
 
 interface TmdbResult {
   title?: string; // movies
@@ -81,7 +89,12 @@ async function resolveCover(title: string, media: WatchMedia): Promise<WatchItem
   const res = await getJson<{ results?: TmdbResult[] }>(url);
   const best = res?.results?.length ? pick(res.results, title) : undefined;
   const path = best?.poster_path;
-  return { title, cover: path ? `${IMG}${path}` : null };
+  if (!path) return { title, cover: null };
+  return {
+    title,
+    cover: `${IMG}/w342${path}`,
+    srcset: SIZES.map((w) => `${IMG}/w${w}${path} ${w}w`).join(', '),
+  };
 }
 
 // Run `fn` over `items` with at most `limit` in flight at once, preserving order.

@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import { fetchCovers } from '../lib/watching';
+import { fetchCovers, POSTER_SIZES } from '../lib/watching';
 
 const films = [
   "Good Will Hunting",
@@ -52,7 +52,7 @@ const covers = await fetchCovers(films, television);
       {covers.films.map((item) => (
         <li class="watch">
           {item.cover ? (
-            <img class="cover" src={item.cover} alt={item.title} loading="lazy" />
+            <img class="cover" src={item.cover} srcset={item.srcset} sizes={POSTER_SIZES} alt={item.title} loading="lazy" decoding="async" />
           ) : (
             <div class="cover cover-fallback">{item.title}</div>
           )}
@@ -68,7 +68,7 @@ const covers = await fetchCovers(films, television);
       {covers.television.map((item) => (
         <li class="watch">
           {item.cover ? (
-            <img class="cover" src={item.cover} alt={item.title} loading="lazy" />
+            <img class="cover" src={item.cover} srcset={item.srcset} sizes={POSTER_SIZES} alt={item.title} loading="lazy" decoding="async" />
           ) : (
             <div class="cover cover-fallback">{item.title}</div>
           )}
