@@ -34,6 +34,9 @@ const MANIFEST = new URL('src/data/optimized-images.json', ROOT);
 const UA = 'oliviahelens-reading/1.0 (https://oliviahelens.com)';
 
 const COVER = { width: 300, quality: 72 }; // shelf covers show at ~100–160px wide
+// If Open Library is down, stop fetching after this long; the rest stay remote
+// this time and are tried again on the next build.
+const FETCH_BUDGET_MS = 4 * 60 * 1000;
 const ART = { widths: [500, 960], quality: 78 }; // plus the full width (≤1400px)
 
 const hash = (data) => createHash('sha1').update(data).digest('hex').slice(0, 12);
@@ -41,11 +44,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function fetchImage(url, attempt = 0) {
   try {
-    const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30000) });
+    const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const type = res.headers.get('content-type') || '';
-    if (!type.startsWith('image/')) throw new Error(`not an image (${type})`);
-    return Buffer.from(await res.arrayBuffer());
+    return Buffer.from(await res.arrayBuffer()); // sharp rejects anything that isn't an image
   } catch (err) {
     if (attempt < 2) {
       await sleep(1000 * 2 ** attempt);
@@ -76,6 +77,7 @@ const manifest = { covers: {}, artwork: {} };
 const books = JSON.parse(await readFile(new URL('src/data/books.json', ROOT), 'utf8'));
 const coverUrls = [...new Set(books.map((b) => b.cover).filter(Boolean))];
 const stats = { cached: 0, made: 0, failed: 0 };
+const deadline = Date.now() + FETCH_BUDGET_MS;
 
 await pool(coverUrls, 6, async (url) => {
   try {
@@ -85,6 +87,7 @@ await pool(coverUrls, 6, async (url) => {
     const rel = `covers/${hash(`${local ? hash(input) : url}|${COVER.width}|${COVER.quality}`)}.webp`;
     if (existsSync(new URL(rel, OUT))) stats.cached++;
     else {
+      if (!local && Date.now() > deadline) throw new Error('out of time this build');
       const img = sharp(input ?? (await fetchImage(url)), { failOn: 'none' });
       const { width = 0 } = await img.metadata();
       if (width < 20) throw new Error('placeholder image');

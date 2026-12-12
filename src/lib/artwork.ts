@@ -123,7 +123,7 @@ function thumbSrcset(url: string): string | undefined {
   if (!width) return undefined; // the original file, not a thumbnail
   const steps = THUMB_STEPS.filter((w) => w < width);
   if (!steps.length) return undefined;
-  const at = (w: number) => url.replace(/\/\d+px-([^/?]+)/, `/${w}px-$1`);
+  const at = (w: number) => url.replace(/\/\d+px-([^/?]+)(?=\?|$)/, `/${w}px-$1`);
   return [...steps.map((w) => `${at(w)} ${w}w`), `${url} ${width}w`].join(', ');
 }
 
