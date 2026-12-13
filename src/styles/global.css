@@ -34,7 +34,7 @@
   --rule: #ecdcb6;
   --link: #575336;
   --accent: #457365;
-  --poppy: #b5372b;
+  --poppy: #b8312e;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -46,7 +46,7 @@
     --rule: #3d3424;
     --link: #fffbec;
     --accent: #8fb3a8;
-    --poppy: #e0705f;
+    --poppy: #e56461;
   }
 }
 
@@ -58,7 +58,7 @@
   --rule: #3d3424;
   --link: #fffbec;
   --accent: #8fb3a8;
-  --poppy: #e0705f;
+  --poppy: #e56461;
 }
 
 ::selection { background: #eac18f99; }
