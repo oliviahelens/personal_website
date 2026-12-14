@@ -1,8 +1,9 @@
 import type { ArtistRef } from './artwork';
 
 // Olivia's favorite artworks — 1–4 works per artist, 25 artists, ordered for
-// display flow (luminous landscapes lead; the decorative, sculptural, and more
-// intense/violent pieces sit lower and broken up so they don't cluster).
+// display flow: Church first (Olivia's pick), then luminous landscapes lead;
+// the decorative, sculptural, and more intense/violent pieces sit lower and
+// broken up so they don't cluster.
 //
 // Source types (see artwork.ts):
 //   file:     a pinned Wikimedia Commons File:, resolved to a sized thumbnail.
@@ -13,18 +14,18 @@ import type { ArtistRef } from './artwork';
 
 export const ARTISTS: ArtistRef[] = [
   {
+    name: 'Frederic Edwin Church',
+    works: [
+      { title: 'Cotopaxi', year: '1862', source: 'local', image: '/artwork/church-cotopaxi', note: 'self-hosted — Detroit Institute of Arts photo (76.89), frame cropped off' },
+      { title: 'Niagara', year: '1857', source: 'local', image: '/artwork/church-niagara', note: 'self-hosted — Commons scan was washed out' },
+    ],
+  },
+  {
     name: 'Ivan Aivazovsky',
     works: [
       { title: 'The Ninth Wave', year: '1850', source: 'commons', file: 'Aivazovsky,_Ivan_-_The_Ninth_Wave.jpg' },
       { title: 'The Black Sea', year: '1881', source: 'commons', file: 'Иван_Константинович_Айвазовский_-_Черное_море_(на_Черном_море_начинает_разыгрываться_буря)_-_Google_Art_Project.jpg' },
       { title: 'Storm at Sea on a Moonlit Night', year: '1849', source: 'commons', file: 'Storm_at_Sea_on_a_Moonlit_Night_(Aivazovsky).jpg' },
-    ],
-  },
-  {
-    name: 'Frederic Edwin Church',
-    works: [
-      { title: 'Cotopaxi', year: '1862', source: 'local', image: '/artwork/church-cotopaxi', note: 'self-hosted — Detroit Institute of Arts photo (76.89), frame cropped off' },
-      { title: 'Niagara', year: '1857', source: 'local', image: '/artwork/church-niagara', note: 'self-hosted — Commons scan was washed out' },
     ],
   },
   {
