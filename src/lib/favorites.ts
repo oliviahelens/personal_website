@@ -23,7 +23,7 @@ export const ARTISTS: ArtistRef[] = [
   {
     name: 'Frederic Edwin Church',
     works: [
-      { title: 'Cotopaxi', year: '1855', source: 'local', image: '/artwork/church-cotopaxi', note: 'self-hosted — the pink/orange version, replacing the 1862 Detroit one' },
+      { title: 'Cotopaxi', year: '1862', source: 'local', image: '/artwork/church-cotopaxi', note: 'self-hosted — Detroit Institute of Arts photo (76.89), frame cropped off' },
       { title: 'Niagara', year: '1857', source: 'local', image: '/artwork/church-niagara', note: 'self-hosted — Commons scan was washed out' },
     ],
   },
