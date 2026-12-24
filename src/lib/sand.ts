@@ -1,8 +1,7 @@
 // Pages for a book that has no first or last one and never shows the same one
-// twice: an unknown script, a number that follows from nothing, and now and then
-// a small clumsy drawing.
-type Stroke = [number, number][];
-
+// twice: an unknown script, a number that follows from nothing, painted initials,
+// whole-page plates, and engravings.
+import { engrave } from './engraving';
 const seeded = (seed: number) => () => {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -23,119 +22,380 @@ const script = (() => {
     const parts = new Set<string>();
     const size = 2 + Math.floor(chance() * 1.7);
     while (parts.size < size) parts.add(pen[Math.floor(chance() * pen.length)]);
-    return [...parts].join('');
+    return new Path2D([...parts].join(''));
   });
 })();
 
-const ring = (x: number, y: number, r: number, squash = 1, from = 0, to = 1): Stroke =>
-  Array.from({ length: 13 }, (_, i) => {
-    const a = (from + ((to - from) * i) / 12) * 2 * Math.PI;
-    return [x + Math.cos(a) * r, y + Math.sin(a) * r * squash];
-  });
-const spiral: Stroke = Array.from({ length: 30 }, (_, i) => [0.42 + Math.cos(i / 2.2) * (0.02 + i * 0.0095), 0.5 + Math.sin(i / 2.2) * (0.02 + i * 0.0095)]);
-const drawings: Stroke[][] = [
-  // an anchor
-  [ring(0.5, 0.14, 0.07), [[0.5, 0.21], [0.5, 0.9]], [[0.32, 0.32], [0.68, 0.32]], [[0.15, 0.62], [0.24, 0.8], [0.5, 0.91], [0.76, 0.8], [0.85, 0.62]], [[0.08, 0.7], [0.15, 0.61], [0.24, 0.68]], [[0.76, 0.68], [0.85, 0.61], [0.92, 0.7]]],
-  // a mask
-  [[[0.2, 0.2], [0.5, 0.12], [0.8, 0.2], [0.8, 0.55], [0.5, 0.92], [0.2, 0.55], [0.2, 0.2]], ring(0.37, 0.4, 0.07, 0.6), ring(0.63, 0.4, 0.07, 0.6), [[0.5, 0.42], [0.45, 0.6], [0.52, 0.61]], [[0.38, 0.72], [0.5, 0.76], [0.62, 0.72]], [[0.29, 0.3], [0.37, 0.27], [0.44, 0.31]], [[0.56, 0.31], [0.63, 0.27], [0.71, 0.3]]],
-  // a key
-  [ring(0.24, 0.5, 0.14), ring(0.24, 0.5, 0.06), [[0.38, 0.5], [0.9, 0.5]], [[0.74, 0.5], [0.74, 0.64], [0.79, 0.64]], [[0.87, 0.5], [0.87, 0.67], [0.92, 0.67]]],
-  // a ship
-  [[[0.12, 0.66], [0.24, 0.84], [0.74, 0.84], [0.88, 0.64], [0.12, 0.66]], [[0.5, 0.65], [0.5, 0.1]], [[0.53, 0.16], [0.78, 0.38], [0.76, 0.56], [0.53, 0.56]], [[0.46, 0.2], [0.26, 0.55], [0.46, 0.56]], [[0.04, 0.93], [0.2, 0.89], [0.36, 0.94], [0.54, 0.9], [0.72, 0.94], [0.96, 0.9]]],
-  // an eye
-  [[[0.08, 0.5], [0.28, 0.33], [0.5, 0.28], [0.72, 0.33], [0.92, 0.5], [0.72, 0.66], [0.5, 0.7], [0.28, 0.66], [0.08, 0.5]], ring(0.5, 0.49, 0.15), ring(0.5, 0.49, 0.05), [[0.2, 0.3], [0.14, 0.2]], [[0.38, 0.23], [0.35, 0.11]], [[0.62, 0.23], [0.65, 0.11]], [[0.8, 0.3], [0.86, 0.2]]],
-  // a snail
-  [spiral, [[0.12, 0.8], [0.5, 0.82], [0.76, 0.76], [0.8, 0.5], [0.88, 0.42]], [[0.88, 0.42], [0.95, 0.5], [0.88, 0.7], [0.76, 0.83], [0.12, 0.8]], [[0.87, 0.42], [0.84, 0.27]], [[0.92, 0.44], [0.98, 0.3]]],
-  // a moth
-  [[[0.5, 0.26], [0.47, 0.5], [0.5, 0.8], [0.53, 0.5], [0.5, 0.26]], [[0.48, 0.38], [0.24, 0.16], [0.06, 0.24], [0.14, 0.5], [0.47, 0.55]], [[0.52, 0.38], [0.76, 0.16], [0.94, 0.24], [0.86, 0.5], [0.53, 0.55]], [[0.46, 0.57], [0.22, 0.6], [0.26, 0.84], [0.48, 0.7]], [[0.54, 0.57], [0.78, 0.6], [0.74, 0.84], [0.52, 0.7]], ring(0.23, 0.35, 0.05), ring(0.77, 0.35, 0.05), [[0.49, 0.27], [0.42, 0.12], [0.36, 0.1]], [[0.51, 0.27], [0.58, 0.12], [0.64, 0.1]]],
-  // a tower
-  [[[0.3, 0.92], [0.36, 0.3], [0.64, 0.3], [0.7, 0.92], [0.3, 0.92]], [[0.3, 0.3], [0.5, 0.08], [0.7, 0.3], [0.3, 0.3]], [[0.45, 0.92], [0.46, 0.78], [0.5, 0.74], [0.54, 0.78], [0.55, 0.92]], ring(0.5, 0.45, 0.045, 1.4), ring(0.5, 0.61, 0.045, 1.4), [[0.06, 0.93], [0.94, 0.92]]],
-  // a moon
-  [ring(0.46, 0.5, 0.36, 1, 0.12, 0.88), [[0.72, 0.75], [0.56, 0.62], [0.52, 0.5], [0.56, 0.38], [0.72, 0.25]], ring(0.82, 0.5, 0.02), ring(0.86, 0.26, 0.02), [[0.3, 0.42], [0.36, 0.45], [0.41, 0.42]], [[0.3, 0.64], [0.38, 0.67], [0.45, 0.63]]],
-];
+type Random = () => number;
+type Spot = [x: number, y: number, w: number, h: number];
+export type Inks = { ink: string; red: string; gold: string; green: string; paper: string };
 
-const digits = (n: number) => String(1 + Math.floor(Math.random() * 9)) + Array.from({ length: n - 1 }, () => Math.floor(Math.random() * 10)).join('');
-function folio(): [string, string] {
-  if (Math.random() < 0.12) return [digits(1 + Math.floor(Math.random() * 3)), digits(1)];
-  return [digits(1 + Math.floor(Math.random() ** 0.8 * 9)).replace(/\B(?=(\d{3})+$)/g, ','), ''];
+const digits = (chance: Random, n: number) => String(1 + Math.floor(chance() * 9)) + Array.from({ length: n - 1 }, () => Math.floor(chance() * 10)).join('');
+function folio(chance: Random): [string, string] {
+  if (chance() < 0.12) return [digits(chance, 1 + Math.floor(chance() * 3)), digits(chance, 1)];
+  return [digits(chance, 1 + Math.floor(chance() ** 0.8 * 9)).replace(/\B(?=(\d{3})+$)/g, ','), ''];
 }
 
-export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side: 'left' | 'right', ink: string, font: string) {
+// The plates. Each fills a square from -1 to 1, and no two come out the same.
+const plates: ((top: CanvasRenderingContext2D, chance: Random, inks: Inks) => void)[] = [
+  // a rose window: a few strokes, turned about the middle
+  (top, chance, { ink, red, gold, green }) => {
+    const fold = 6 + Math.floor(chance() * 5) * 2;
+    const rings = [0.97, 0.93, 0.66 + chance() * 0.08, 0.36 + chance() * 0.08, 0.12];
+    rings.forEach((r, i) => {
+      top.strokeStyle = i % 2 ? gold : ink;
+      top.beginPath();
+      top.arc(0, 0, r, 0, 7);
+      top.stroke();
+    });
+    const lean = chance() * 0.5;
+    for (let i = 0; i < fold; i++) {
+      top.save();
+      top.rotate((i * 2 * Math.PI) / fold);
+      const half = Math.PI / fold;
+      for (const [near, far, wide, paint] of [[rings[2], 0.93, 0.95, green], [rings[3], rings[2], 1, red], [rings[4], rings[3], 1, gold]] as const) {
+        const mid = near + (far - near) * (0.45 + lean * 0.4);
+        const [x, y] = [Math.cos(half * wide) * mid, Math.sin(half * wide) * mid];
+        top.beginPath();
+        top.moveTo(near, 0);
+        top.quadraticCurveTo(x, y, far, 0);
+        top.quadraticCurveTo(x, -y, near, 0);
+        top.globalAlpha = 0.75;
+        top.fillStyle = paint;
+        top.fill();
+        top.globalAlpha = 1;
+        top.strokeStyle = ink;
+        top.stroke();
+      }
+      top.rotate(half);
+      top.strokeStyle = gold;
+      top.beginPath();
+      top.arc(0.84, 0, 0.055, 0, 7);
+      top.moveTo(rings[2] - 0.05, 0);
+      top.arc(rings[2] - 0.08, 0, 0.03, 0, 7);
+      top.stroke();
+      top.restore();
+    }
+  },
+  // the head of a sunflower, seed by seed
+  (top, chance, { red, gold, green, ink }) => {
+    const turn = Math.PI * (3 - Math.sqrt(5)) + (chance() < 0.5 ? 0 : (chance() - 0.5) * 0.03); // a hair off, and the spirals run
+    const from = chance() * 7;
+    const count = 420;
+    for (let i = 1; i < count; i++) {
+      const far = Math.sqrt(i / count) * 0.94;
+      const a = from + i * turn;
+      top.save();
+      top.rotate(a);
+      top.translate(far, 0);
+      top.fillStyle = i < count * 0.2 ? green : i < count * 0.62 ? ink : i % 3 ? gold : red;
+      top.beginPath();
+      top.ellipse(0, 0, 0.012 + far * 0.026, 0.009 + far * 0.012, 0, 0, 7);
+      top.fill();
+      top.restore();
+    }
+  },
+  // a round labyrinth, with a way to the middle
+  (top, chance, { ink, red, gold }) => {
+    const rings = 9;
+    top.strokeStyle = ink;
+    const width = 0.92 / rings;
+    for (let r = 1; r <= rings; r++) {
+      const gap = 0.16 / r;
+      const at = chance() * 2 * Math.PI;
+      top.beginPath();
+      top.arc(0, 0, r * width + 0.03, at + gap / 2 + 0.05, at + 2 * Math.PI - gap / 2 - 0.05);
+      top.stroke();
+      if (r === rings) continue;
+      for (let k = 0; k < 1 + Math.floor(r / 3); k++) {
+        const wall = at + 0.5 + chance() * (2 * Math.PI - 1);
+        top.beginPath();
+        top.moveTo(Math.cos(wall) * (r * width + 0.03), Math.sin(wall) * (r * width + 0.03));
+        top.lineTo(Math.cos(wall) * ((r + 1) * width + 0.03), Math.sin(wall) * ((r + 1) * width + 0.03));
+        top.stroke();
+      }
+    }
+    top.fillStyle = red;
+    top.beginPath();
+    for (let i = 0; i < 16; i++) top.lineTo(Math.cos((i * Math.PI) / 8) * (i % 2 ? 0.03 : 0.075), Math.sin((i * Math.PI) / 8) * (i % 2 ? 0.03 : 0.075));
+    top.fill();
+    top.strokeStyle = gold;
+    top.beginPath();
+    top.arc(0, 0, 0.99, 0, 7);
+    top.stroke();
+  },
+  // dunes under a sun or a moon
+  (top, chance, { ink, red, gold }) => {
+    const [x, y, r] = [(chance() - 0.5) * 0.9, -0.55 - chance() * 0.15, 0.13 + chance() * 0.09];
+    top.fillStyle = chance() < 0.5 ? red : gold;
+    top.beginPath();
+    top.arc(x, y, r, 0, 7);
+    top.fill();
+    top.strokeStyle = gold;
+    for (let i = 1; i < 5; i++) {
+      top.beginPath();
+      top.arc(x, y, r + i * 0.055, 0, 7);
+      top.stroke();
+    }
+    const waves = Array.from({ length: 4 }, () => [1 + chance() * 3.5, chance() * 7, 0.05 + chance() * 0.07]);
+    for (let k = 0; k < 23; k++) {
+      const down = -0.22 + (k / 22) ** 1.25 * 1.2;
+      const crest = new Path2D();
+      for (let i = 0; i <= 60; i++) {
+        const u = i / 30 - 1;
+        const swell = waves.reduce((sum, [f, p, h], n) => sum + h * Math.sin(f * u + p + k * 0.13 * (n % 2 ? 1 : -1)), 0);
+        crest.lineTo(u, Math.min(0.99, down + swell * (1.15 - k / 26)));
+      }
+      // Each dune hides what is behind it.
+      const sand = new Path2D(crest);
+      sand.lineTo(1, 1);
+      sand.lineTo(-1, 1);
+      top.save();
+      top.globalCompositeOperation = 'destination-out';
+      top.fill(sand);
+      top.restore();
+      top.strokeStyle = k % 6 === 3 ? gold : ink;
+      top.stroke(crest);
+    }
+  },
+  // wheels of the heavens, with their wanderers
+  (top, chance, { ink, red, gold, green }) => {
+    for (let i = 0; i < 72; i++) {
+      const [c, n] = [Math.cos((i * Math.PI) / 36), Math.sin((i * Math.PI) / 36)];
+      top.strokeStyle = i % 6 ? ink : red;
+      top.beginPath();
+      top.moveTo(c * 0.98, n * 0.98);
+      top.lineTo(c * (i % 6 ? 0.94 : 0.9), n * (i % 6 ? 0.94 : 0.9));
+      top.stroke();
+    }
+    for (let i = 1; i < 7; i++) {
+      const r = 0.12 + i * 0.12;
+      const a = chance() * 7;
+      top.strokeStyle = ink;
+      top.beginPath();
+      top.ellipse(0, 0, r, r * (0.9 + chance() * 0.1), chance() * 3, 0, 7);
+      top.stroke();
+      top.fillStyle = [gold, red, green, ink][Math.floor(chance() * 4)];
+      top.beginPath();
+      top.arc(Math.cos(a) * r, Math.sin(a) * r * 0.95, 0.025 + chance() * 0.035, 0, 7);
+      top.fill();
+    }
+    top.fillStyle = gold;
+    top.beginPath();
+    for (let i = 0; i < 48; i++) top.lineTo(Math.cos((i * Math.PI) / 24) * (i % 2 ? 0.08 : i % 4 ? 0.13 : 0.17), Math.sin((i * Math.PI) / 24) * (i % 2 ? 0.08 : i % 4 ? 0.13 : 0.17));
+    top.fill();
+  },
+  // a plant nobody has seen
+  (top, chance, { ink, red, gold, green }) => {
+    const grow = (x: number, y: number, way: number, long: number, left: number) => {
+      const bend = (chance() - 0.5) * 0.7;
+      const [u, v] = [x + Math.cos(way + bend / 2) * long, y + Math.sin(way + bend / 2) * long];
+      top.strokeStyle = ink;
+      top.beginPath();
+      top.moveTo(x, y);
+      top.quadraticCurveTo(x + Math.cos(way) * long * 0.5, y + Math.sin(way) * long * 0.5, u, v);
+      top.stroke();
+      for (const side of [-1, 1]) {
+        if (chance() < 0.25) continue;
+        top.save();
+        top.translate((x + u) / 2, (y + v) / 2);
+        top.rotate(way + side * (0.7 + chance() * 0.4));
+        top.fillStyle = green;
+        top.beginPath();
+        top.moveTo(0, 0);
+        top.quadraticCurveTo(0.06, 0.045, 0.15, 0);
+        top.quadraticCurveTo(0.06, -0.045, 0, 0);
+        top.fill();
+        top.restore();
+      }
+      if (left) for (const side of [-1, 1]) grow(u, v, way + bend * 0.5 + side * (0.25 + chance() * 0.35), long * (0.72 + chance() * 0.12), left - 1);
+      else
+        for (let i = 0; i < 5; i++) {
+          top.fillStyle = petal;
+          top.beginPath();
+          top.ellipse(u + Math.cos(i * 1.257) * 0.035, v + Math.sin(i * 1.257) * 0.035, 0.032, 0.018, i * 1.257, 0, 7);
+          top.fill();
+          top.fillStyle = heart;
+          top.beginPath();
+          top.arc(u, v, 0.016, 0, 7);
+          top.fill();
+        }
+    };
+    const [petal, heart] = chance() < 0.5 ? [red, gold] : [gold, red];
+    grow(0, 0.96, -Math.PI / 2, 0.46, 4);
+  },
+];
+
+// Engravings take a while to cut, and a page is often written again.
+const cut = new Map<string, HTMLCanvasElement>();
+
+// Writes one page. The layout seed says what goes where, and the letter seed only
+// which letters it is in, so the same page can be made to say something else.
+export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side: 'left' | 'right', inks: Inks, font: string, layout: number, letters: number) {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   [canvas.width, canvas.height] = [Math.round(wide * dpr), Math.round(tall * dpr)];
-  const top = canvas.getContext('2d')!;
-  const chance = seeded(Math.floor(Math.random() * 2 ** 32));
+  const top = canvas.getContext('2d', { willReadFrequently: true })!;
+  const chance = seeded(layout);
+  const spell = seeded(letters);
   const between = (a: number, b: number) => a + chance() * (b - a);
-  top.strokeStyle = top.fillStyle = ink;
+  const { ink, red, gold, green, paper } = inks;
   top.lineCap = top.lineJoin = 'round';
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const engraving = (x: number, y: number, across: number) => {
+    const key = `${layout} ${Math.round(across * dpr)} ${ink}`;
+    if (!cut.has(key)) {
+      if (cut.size > 9) cut.delete(cut.keys().next().value!);
+      cut.set(key, engrave(Math.round(across * dpr), seeded(layout + 1), rgb(ink), { red: rgb(red), gold: rgb(gold), green: rgb(green) }));
+    }
+    top.drawImage(cut.get(key)!, x, y, across, across);
+  };
 
-  const columns = wide > 230 ? 2 : 1;
-  const size = Math.max(5.2, wide / 48); // a letter's height
-  const margin = wide * 0.1;
-  const gutter = wide * 0.06;
-  const across = (wide - 2 * margin - gutter * (columns - 1)) / columns;
-  const [head, foot] = [tall * 0.13, tall * 0.92];
+  // A broad nib, held at a slant: each letter is a few thin strokes side by side.
+  const letter = (x: number, y: number, size: number, colour: string, which = spell() ** 1.5) => {
+    top.strokeStyle = colour;
+    top.lineWidth = 0.075;
+    const glyph = script[Math.floor(which * script.length)];
+    for (let k = -1.5; k <= 1.5; k++) {
+      top.setTransform(dpr * size, 0, dpr * size * -0.08, dpr * size, dpr * (x + k * 0.05 * size), dpr * (y - k * 0.035 * size));
+      top.stroke(glyph);
+    }
+    top.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  const line = (x: number, y: number, long: number, size: number, colour: string) => {
+    let at = 0;
+    while (at < long - size * 0.8) {
+      const word = Math.min(1 + Math.floor(chance() * 7), Math.floor((long - at) / (size * 0.92)));
+      for (let i = 0; i < word; i++, at += size * 0.92) letter(x + at, y + (chance() - 0.5) * size * 0.05, size, colour);
+      at += size * 0.7;
+    }
+  };
 
   top.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const [base, power] = folio();
+  const margin = wide * 0.11;
+  const [base, power] = folio(chance);
   const type = Math.max(11, wide * 0.042);
+  top.fillStyle = red;
   top.font = `${type}px ${font}`;
   const long = top.measureText(base).width;
-  const small = power ? type * 0.45 : 0;
-  const x = side === 'left' ? margin : wide - margin - long - small;
-  top.fillText(base, x, tall * 0.085);
+  const x = side === 'left' ? margin : wide - margin - long - (power ? type * 0.45 : 0);
+  top.fillText(base, x, tall * 0.078);
   top.font = `${type * 0.68}px ${font}`;
-  top.fillText(power, x + long + 1, tall * 0.085 - type * 0.38);
+  top.fillText(power, x + long + 1, tall * 0.078 - type * 0.38);
 
-  // A drawing takes the middle of a column, and the text goes round it.
-  const pictured = chance() < 0.22 ? Math.floor(chance() * columns) : -1;
-  const picture = across * (columns === 1 ? 0.7 : 0.86);
-  const above = between(head + size * 6, foot - picture - size * 6);
+  const size = Math.max(5.4, wide / 46); // a letter's height
+  if (chance() < 0.36) {
+    // A plate, in a gilded frame, with a line beneath to explain it.
+    const [l, t, w, h]: Spot = [margin, tall * 0.115, wide - 2 * margin, tall * 0.735];
+    for (const [inset, colour, thick] of [[0, gold, 1.6], [3.5, ink, 0.6]] as const) {
+      top.strokeStyle = colour;
+      top.lineWidth = thick;
+      top.strokeRect(l + inset, t + inset, w - inset * 2, h - inset * 2);
+    }
+    for (const [cx, cy] of [[l, t], [l + w, t], [l, t + h], [l + w, t + h]]) {
+      top.fillStyle = red;
+      top.beginPath();
+      for (const [a, b] of [[0, -4.5], [4.5, 0], [0, 4.5], [-4.5, 0]]) top.lineTo(cx + a, cy + b);
+      top.fill();
+    }
+    if (chance() < 0.55) {
+      const across = w * 0.93;
+      engraving(l + (w - across) / 2, t + (h - across) / 2, across);
+    } else {
+      const scale = w / 2 - Math.max(9, w * 0.05);
+      top.save();
+      top.translate(l + w / 2, t + h / 2);
+      top.scale(scale, scale);
+      top.lineWidth = Math.max(0.8, wide / 400) / scale;
+      plates[Math.floor(chance() * plates.length)](top, chance, inks);
+      top.restore();
+    }
+    const wideLine = w * between(0.45, 0.8);
+    line(l + (w - wideLine) / 2, tall * 0.9, wideLine, size, ink);
+    return;
+  }
 
-  const line = size * 2.15;
+  const columns = wide > 230 ? 2 : 1;
+  const gutter = wide * 0.065;
+  const across = (wide - 2 * margin - gutter * (columns - 1)) / columns;
+  const row = size * 2.1;
+  const [head, rows] = [tall * 0.125, Math.floor((tall * 0.8) / row)];
+  const pictured = chance() < 0.3 ? Math.floor(chance() * columns) : -1;
+  const picture = across * (columns === 1 ? 0.86 : 1);
+  const deep = Math.ceil(picture / row) + 1;
+  const start = 7 + Math.floor(chance() * (rows - deep - 11));
+  const capital = chance() < 0.75 ? 4 : 0; // how many lines the initial stands beside
+
   for (let c = 0; c < columns; c++) {
     const left = margin + c * (across + gutter);
-    let fresh = true; // starting a verse
-    let lines = Math.floor(between(3, 9)); // lines until this one ends
-    for (let y = head; y < foot; y += line) {
-      if (c === pictured && y > above - line && y < above + picture + line * 0.6) continue;
+    let fresh = c === 0;
+    let lines = 5 + Math.floor(chance() * 5);
+    for (let r = 0; r < rows; r++) {
+      if (c === pictured && r >= start && r < start + deep) continue;
+      const y = head + r * row;
+      const beside = !c && r < capital ? capital * row * 0.98 : 0;
       const last = --lines <= 0;
-      const end = last ? across * between(0.3, 0.85) : across;
-      let at = fresh ? size * 1.4 : 0;
-      while (at < end - size * 0.8) {
-        const word = Math.min(1 + Math.floor(chance() * 7), Math.floor((end - at) / (size * 0.92)));
-        for (let i = 0; i < word; i++) {
-          const letter = script[Math.floor(chance() ** 1.5 * script.length)];
-          top.setTransform(dpr * size, 0, dpr * size * -0.08, dpr * size, dpr * (left + at), dpr * (y + chance() * 0.25));
-          top.lineWidth = 0.13;
-          top.globalAlpha = 0.72 + chance() * 0.2;
-          top.stroke(new Path2D(letter));
-          at += size * 0.92;
-        }
-        at += size * 0.75;
+      let from = beside;
+      if (fresh && !beside) {
+        top.fillStyle = [red, gold, green][Math.floor(chance() * 3)];
+        top.beginPath();
+        for (const [a, b] of [[0, -0.45], [0.45, 0], [0, 0.45], [-0.45, 0]]) top.lineTo(left + size * (0.5 + a), y + size * (0.55 + b));
+        top.fill();
+        from = size * 1.5;
       }
+      line(left + from, y, (last ? Math.max(from + size * 2, across * between(0.35, 0.85)) : across) - from, size, fresh && r ? red : ink);
       fresh = last;
-      if (last) lines = Math.floor(between(3, 9));
+      if (last) lines = 3 + Math.floor(chance() * 6);
     }
+  }
+
+  if (capital) {
+    // The painted initial: a gilded square, tendrils, and one great letter.
+    const box = capital * row - size * 1.1;
+    const [l, t] = [margin, head - size * 0.15];
+    const ground = [red, green, green][Math.floor(chance() * 3)];
+    top.fillStyle = ground;
+    top.fillRect(l, t, box, box);
+    top.save();
+    top.beginPath();
+    top.rect(l, t, box, box);
+    top.clip();
+    top.strokeStyle = gold;
+    top.lineWidth = Math.max(0.7, box / 48);
+    for (let i = 0; i < 9; i++) {
+      const [cx, cy, spin, r0] = [l + chance() * box, t + chance() * box, chance() * 7, box * between(0.1, 0.24)];
+      top.beginPath();
+      for (let k = 0; k < 26; k++) top.lineTo(cx + Math.cos(spin + k * 0.36) * r0 * (1 - k / 28), cy + Math.sin(spin + k * 0.36) * r0 * (1 - k / 28));
+      top.stroke();
+    }
+    top.restore();
+    const which = spell();
+    letter(l + box * 0.31, t + box * 0.25, box * 0.52, ground, which);
+    letter(l + box * 0.29, t + box * 0.24, box * 0.52, paper, which);
+    top.strokeStyle = gold;
+    top.lineWidth = Math.max(1.2, box / 26);
+    top.strokeRect(l, t, box, box);
   }
   if (pictured < 0) return;
-  // No two alike: the hand shakes, tilts, and sometimes has it backwards.
-  top.globalAlpha = 0.9;
-  const spot = margin + pictured * (across + gutter) + across / 2;
-  top.setTransform(dpr, 0, 0, dpr, dpr * spot, dpr * (above + picture / 2));
-  top.rotate(between(-0.12, 0.12));
-  const scale = picture * between(0.85, 1);
-  top.scale(chance() < 0.5 ? scale : -scale, scale * between(0.9, 1.08));
-  top.lineWidth = 1.25 / scale;
-  for (const stroke of drawings[Math.floor(chance() * drawings.length)]) {
-    const p = stroke.map(([a, b]): [number, number] => [a - 0.5 + between(-0.013, 0.013), b - 0.5 + between(-0.013, 0.013)]);
-    top.beginPath();
-    top.moveTo(...p[0]);
-    if (p.length < 6) p.slice(1).forEach((q) => top.lineTo(...q));
-    else for (let i = 1; i < p.length; i++) {
-      const [a, b] = [p[i], p[i + 1] ?? p[i]];
-      top.quadraticCurveTo(...a, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+  engraving(margin + pictured * (across + gutter) + (across - picture) / 2, head + (start - 0.15) * row, picture);
+}
+
+// Ink taken apart into grains: where each one lies, and which colour it is.
+export type Grain = { x: number; y: number; colour: number };
+export function grains(canvas: HTMLCanvasElement, colours: number[][], spacing: number, area: Spot = [0, 0, canvas.width, canvas.height]): Grain[] {
+  const [left, top, w, h] = area.map(Math.round);
+  if (w < 1 || h < 1) return [];
+  const { data } = canvas.getContext('2d', { willReadFrequently: true })!.getImageData(left, top, w, h);
+  const found: Grain[] = [];
+  for (let y = 0; y < h; y += spacing)
+    for (let x = 0; x < w; x += spacing) {
+      const i = (y * w + x) * 4;
+      if (data[i + 3] < 110) continue;
+      let [colour, least] = [0, Infinity];
+      colours.forEach((c, n) => {
+        const off = Math.abs(c[0] - data[i]) + Math.abs(c[1] - data[i + 1]) + Math.abs(c[2] - data[i + 2]);
+        if (off < least) [colour, least] = [n, off];
+      });
+      found.push({ x: left + x, y: top + y, colour });
     }
-    top.stroke();
-  }
+  return found;
 }
