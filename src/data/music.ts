@@ -126,6 +126,7 @@ export const musicians: MusicItem[] = [
   { title: 'MØ', spotify: 'artist/0bdfiayQAKewqEvaU6rXCv', cover: 'https://i.scdn.co/image/ab6761610000517479e1e403b2b6c7c1831d3722' },
   { title: 'The Rolling Stones', spotify: 'artist/22bE4uQ6baNwSHPVcDxLCe', cover: 'https://i.scdn.co/image/ab676161000051742b72b000ac948eba03bb3afe' },
   { title: 'Bishop Briggs', spotify: 'artist/0yb46jwm7gqbZXVXZQ8Z1e', cover: 'https://i.scdn.co/image/ab67616100005174fc05dba2c81f447a72459b5f' },
+  { title: 'MISSIO', spotify: 'artist/2HOMW1liAxI3URnEq95SMS', cover: 'https://i.scdn.co/image/ab6761610000517449539ae25e3976924951a61b' },
   { title: 'The Mamas & the Papas', spotify: 'artist/1bs7HoMkSyQwcobCpE9KpN', cover: 'https://i.scdn.co/image/ab676161000051744626b4e3185058d73c9ec7a7' },
   { title: 'Mr Twin Sister', spotify: 'artist/5ltJZgIW3OkY5WvuzX5MYz', cover: 'https://i.scdn.co/image/ab6761610000517474923276da27e7fceb67d9ef' },
   { title: 'Caught a Ghost', spotify: 'artist/2e898fil1F5umrc2LBtV93', cover: 'https://i.scdn.co/image/ab67616100005174b9be87eed94318fa873c8f2b' },
