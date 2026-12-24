@@ -74,6 +74,25 @@ const extra = ([title, author]: [string, string]): Book => ({
   dateAdded: null,
 });
 
+// Books logged in one go share a date, which leaves a series back to front.
+// Put neighbours from the same series and day in order: "(Inkworld, #2)".
+const inSeriesOrder = (books: Book[]) => {
+  const part = (b: Book) => b.title.match(/\(([^()]+?),? #(\d+)\)$/);
+  const day = (b: Book) => (b.readAt ?? b.dateAdded)?.valueOf();
+  const out: Book[] = [];
+  for (const book of books) {
+    let at = out.length;
+    const p = part(book);
+    while (p && at > 0) {
+      const q = part(out[at - 1]);
+      if (!q || q[1] !== p[1] || day(out[at - 1]) !== day(book) || +q[2] < +p[2]) break;
+      at--;
+    }
+    out.splice(at, 0, book);
+  }
+  return out;
+};
+
 // The bookcase, shelf by shelf. Each book stands on the first shelf that
 // claims it, so nothing (a second edition included) appears twice.
 export function readingShelves(): Shelf[] {
@@ -89,7 +108,8 @@ export function readingShelves(): Shelf[] {
     });
     return found.map(toBook);
   };
-  const read = (ids: string[]) => take((r) => r.shelf === 'read' && ids.includes(r.id)).sort(byReadDesc);
+  const read = (ids: string[]) =>
+    inSeriesOrder(take((r) => r.shelf === 'read' && ids.includes(r.id)).sort(byReadDesc));
 
   return [
     { label: 'Currently reading', books: take((r) => r.shelf === 'currently-reading').sort(byAddedDesc) },
