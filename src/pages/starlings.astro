@@ -1,5 +1,26 @@
 ---
 import Base from '../layouts/Base.astro';
+
+// The rules in lib/flock.ts, set as mathematics.
+const v = (name: string, sub: string) => `<msub><mpadded depth="0"><mi class="v">${name}</mi></mpadded><mi>${sub}</mi></msub>`;
+const o = (sign: string) => `<mo stretchy="false">${sign}</mo>`;
+const gap = '<mspace width="0.18em"/>';
+const n = (figure: string, rule = '') => `<mn${rule && ` data-live="${rule}"`}>${figure}</mn>`;
+const over = (a: string, b: string) => `<mfrac><mrow>${a}</mrow><mrow>${b}</mrow></mfrac>`;
+const sum = `<munder><mo largeop="true" movablelimits="false">∑</mo><mrow><mi>j</mi>${o('∈')}<msub><mi>N</mi><mi>i</mi></msub></mrow></munder>`;
+const size = (inside: string) => `<mrow>${o('|')}${inside}${o('|')}</mrow>`;
+const from = v('x', 'i') + o('−') + v('x', 'j');
+const plus = '<mo form="infix" lspace="0.17em" rspace="0.17em">+</mo>';
+const all = (names: string) => [...names].map((name) => v(name, 'i')).join(plus);
+const rules = [
+  ['Closeness', v('c', 'i') + o('=') + n('5.0', 'close') + gap + over(n('1'), n('7')) + gap + sum + o('(') + v('x', 'j') + o('−') + v('x', 'i') + o(')')],
+  ['Elbow room', v('e', 'i') + o('=') + n('20') + sum + '<mi class="word">max</mi>' + `<mrow><mo>(</mo>${n('0')}<mo separator="true">,</mo>${n('1')}${o('−')}${over(size(from), n('2.4', 'room'))}<mo>)</mo></mrow>` + gap + over(from, size(from))],
+  ['Agreement', v('a', 'i') + o('=') + n('4.2', 'agree') + gap + `<mrow><mo>(</mo>${over(n('1'), n('7'))}${gap}${sum}${v('v', 'j')}${o('−')}${v('v', 'i')}<mo>)</mo></mrow>`],
+  ['Pace', v('p', 'i') + o('=') + n('2.4') + gap + o('(') + n('13') + o('−') + size(v('v', 'i')) + o(')') + gap + over(v('v', 'i'), size(v('v', 'i')))],
+  ['Turn', v('v', 'i') + o('←') + v('v', 'i') + o('+') + over(n('1'), n('60')) + gap + o('(') + all('ceap'), plus + all('hwfr') + o(')')], // in two parts, to break on a phone
+  ['Move', v('x', 'i') + o('←') + v('x', 'i') + o('+') + over(n('1'), n('60')) + gap + v('v', 'i')],
+];
+const math = (inside: string) => `<math><mrow>${inside}</mrow></math>`;
 ---
 <Base
   title="Starlings — Olivia H. Scharfman"
@@ -15,6 +36,23 @@ import Base from '../layouts/Base.astro';
       <label>Agreement <input type="range" data-rule="agree" min="0" max="2" step="0.02" value="1" /></label>
       <button type="button" id="hold">Pause</button>
     </div>
+  </div>
+
+  <div class="sums">
+    <p>
+      Bird <Fragment set:html={math('<mi>i</mi>')} /> is at <Fragment set:html={math(v('x', 'i'))} />, flying at <Fragment set:html={math(v('v', 'i'))} />, and <Fragment set:html={math('<msub><mi>N</mi><mi>i</mi></msub>')} /> are the seven birds nearest it.
+    </p>
+    <dl>
+      {rules.map(([name, ...sums]) => (
+        <div>
+          <dt>{name}</dt>
+          <dd set:html={sums.map(math).join('')} />
+        </div>
+      ))}
+    </dl>
+    <p>
+      The rest are the pull of home <Fragment set:html={math(v('h', 'i'))} />, the wind <Fragment set:html={math(v('w', 'i'))} />, the hawk <Fragment set:html={math(v('f', 'i'))} /> and chance <Fragment set:html={math(v('r', 'i'))} />. No bird turns harder than 42 m/s², unless the hawk is close.
+    </p>
   </div>
 </Base>
 
@@ -73,7 +111,28 @@ import Base from '../layouts/Base.astro';
     cursor: pointer;
   }
   button:hover { color: var(--fg); border-color: var(--muted); }
+  .sums { margin: 2.2rem 0 1.5rem; }
+  .sums p { margin: 0 0 0.9rem; }
+  dl { margin: 0 0 1.1rem; }
+  dl div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); align-items: center; padding: 0.55rem 0; border-top: 1px solid var(--rule); }
+  dl div:last-child { border-bottom: 1px solid var(--rule); }
+  dt { font-size: 0.88rem; color: var(--muted); }
+  dd { margin: 0; overflow-x: auto; overflow-y: hidden; }
+  @font-face {
+    font-family: 'STIX Signs';
+    src: url('/fonts/stix-math-signs.woff2') format('woff2');
+    font-display: swap;
+  }
+  .sums :global(math) { font-family: 'STIX Signs', 'EB Garamond', math; font-size: 1.06em; }
+  dd :global(math) { display: inline math; math-style: normal; }
+  .sums :global(mi) { font-family: 'EB Garamond', serif; font-style: italic; text-transform: none; }
+  .sums :global(mi.v) { font-weight: 650; }
+  .sums :global(mi.word) { font-style: normal; padding-right: 0.15em; }
+  .sums :global(mn) { font-family: 'EB Garamond', serif; font-variant-numeric: lining-nums tabular-nums; }
+  .sums :global(mn[data-live]) { color: var(--accent); }
   @media (max-width: 48rem) {
+    dl div { grid-template-columns: 1fr; gap: 0.3rem; }
+    dd :global(math) { font-size: 0.98em; }
     label { width: 100%; justify-content: space-between; }
     input { width: 62%; }
     button { margin: 0; }
@@ -82,7 +141,7 @@ import Base from '../layouts/Base.astro';
 
 <script>
   import { dusk } from '../lib/dusk';
-  import { Flock } from '../lib/flock';
+  import { Flock, weigh } from '../lib/flock';
 
   const canvas = document.querySelector<HTMLCanvasElement>('#flock')!;
   const top = canvas.getContext('2d')!;
@@ -315,7 +374,12 @@ import Base from '../layouts/Base.astro';
   canvas.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && leave());
 
   for (const input of document.querySelectorAll<HTMLInputElement>('[data-rule]')) {
-    const set = () => (flock.rules[input.dataset.rule as 'close' | 'room' | 'agree'] = Number(input.value));
+    const rule = input.dataset.rule as 'close' | 'room' | 'agree';
+    const figure = document.querySelector(`[data-live='${rule}']`)!;
+    const set = () => {
+      flock.rules[rule] = Number(input.value);
+      figure.textContent = weigh(flock.rules)[rule].toFixed(1).replace('-', '−');
+    };
     input.addEventListener('input', set);
     requestAnimationFrame(set); // a browser may remember where they were left
   }
