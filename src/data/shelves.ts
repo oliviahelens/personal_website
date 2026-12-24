@@ -186,6 +186,7 @@ export const MORE_STORIES: Extra[] = [
 // for another book. The full title still shows when the book is pulled out.
 // Keyed by full title.
 export const SPINE_TITLES: Record<string, string> = {
+  'The Doors of Perception & Heaven and Hell': 'Heaven and Hell', // The Doors stands beside it
   Ulysses: "Tennyson's Ulysses", // not Joyce's
   "Ender's Game (short story)": "Ender's Game (short story)", // the novel is under Favorites
   'We Can Remember It for you Wholesale and Other Classic Stories': 'We Can Remember It for You Wholesale',
@@ -196,6 +197,8 @@ export const SPINE_TITLES: Record<string, string> = {
 // Bindings picked by hand, where the automatic one sits beside its twin.
 export const SPINE_COLOURS: Record<string, string> = {
   'Marjorie Prime': '#93b0b8', // by request; it used to match The Death of Ivan Ilych
+  'The Doors of Perception': '#e2a653',
+  'The Doors of Perception & Heaven and Hell': '#2f4c4f',
 };
 
 // One book standing in for its whole series: Goodreads ID to title. The rest of

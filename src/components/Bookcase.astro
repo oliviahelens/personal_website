@@ -164,11 +164,17 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
     items.forEach((li) => {
       li.style.transform = '';
       li.classList.remove('flat');
+      li.style.marginRight = '';
     });
-    const rows = new Map<number, HTMLElement[]>();
-    for (const li of items) rows.set(li.offsetTop, [...(rows.get(li.offsetTop) ?? []), li]);
     const style = getComputedStyle(shelf);
     const right = shelf.offsetLeft + shelf.clientWidth - parseFloat(style.paddingRight);
+    // A book left alone on the last row gets its neighbour from the row above,
+    // sent down by filling the space that neighbour stood in.
+    const [stay, neighbour, alone] = items.slice(-3);
+    if (alone && alone.offsetTop > neighbour.offsetTop && stay.offsetTop === neighbour.offsetTop)
+      stay.style.marginRight = `${right - stay.offsetLeft - stay.offsetWidth - 2}px`; // 2 for rounding
+    const rows = new Map<number, HTMLElement[]>();
+    for (const li of items) rows.set(li.offsetTop, [...(rows.get(li.offsetTop) ?? []), li]);
     const height = (li: HTMLElement) => li.querySelector<HTMLElement>('a')!.offsetHeight;
 
     [...rows.values()].forEach((row, r) => {
