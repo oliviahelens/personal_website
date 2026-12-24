@@ -67,7 +67,7 @@ const cases = shelves.map(({ label, books }) => ({ label, spines: books.map((boo
   // Curly quotes turn sideways in vertical text, so spines use straight ones.
   const short = (SPINE_TITLES[book.title] || book.title.replace(/\s*[(:].*$/, '') || book.title).replace(/[‘’]/g, "'");
   // Long titles run over two or three lines, on a taller, thicker spine.
-  const lines = short.length <= 18 ? 1 : short.length <= 40 ? 2 : 3;
+  const lines = short.length <= 17 ? 1 : short.length <= 40 ? 2 : 3;
   const width = Math.max(1.15 + ((h >>> 4) % 8) * 0.08, lines > 1 ? 0.45 + lines * 0.8 : 0);
   return {
     book,
