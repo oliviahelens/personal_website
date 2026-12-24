@@ -1,10 +1,13 @@
 ---
 import Base from '../layouts/Base.astro';
 import { localImage } from '../lib/images';
-import { month, recentPosts } from '../lib/writing';
+import writing from '../data/writing.json';
 
 const art = localImage('/artwork/mucha-summer.jpg');
-const posts = await recentPosts(3);
+// Written by scripts/recent-writing.mjs before each build.
+const posts: { title: string; link: string; date: string; cover?: string }[] = writing;
+const month = (date: string) =>
+  new Date(date).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'America/New_York' });
 ---
 <Base
   title="Olivia H. Scharfman"
@@ -22,9 +25,11 @@ const posts = await recentPosts(3);
   href="https://bluedot.org/">BlueDot Impact</a>.</p>
 
   <figure class="home-art">
-    <img src={art.image} srcset={art.srcset} sizes="(max-width: 48rem) 12rem, 13rem"
-      width={art.width} height={art.height}
-      alt="Alphonse Mucha's Summer: a woman crowned with red poppies, seated among vines above water" />
+    <div class="arch">
+      <img src={art.image} srcset={art.srcset} sizes="(max-width: 48rem) 12rem, 13rem"
+        width={art.width} height={art.height}
+        alt="Alphonse Mucha's Summer: a woman crowned with red poppies, seated among vines above water" />
+    </div>
     <figcaption>Alphonse Mucha, <em>Summer</em>, 1896</figcaption>
   </figure>
 
@@ -66,7 +71,13 @@ const posts = await recentPosts(3);
     <h2>Recent writing</h2>
     <ul>
       {posts.map((p) => (
-        <li><a href={p.link}>{p.title}</a> <time datetime={new Date(p.date).toISOString()}>{month(p)}</time></li>
+        <li>
+          <a href={p.link}>
+            {p.cover && <img src={p.cover} alt="" width="660" height="440" loading="lazy" />}
+            <span>{p.title}</span>
+          </a>
+          <time datetime={new Date(p.date).toISOString()}>{month(p.date)}</time>
+        </li>
       ))}
     </ul>
   </section>
@@ -99,14 +110,48 @@ const posts = await recentPosts(3);
     padding-top: 1.75rem;
     border-top: 1px solid var(--rule);
   }
-  .recent h2 { margin: 0 0 0.6rem; }
-  .recent ul { list-style: none; margin: 0; padding: 0; }
-  .recent li {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 1.25rem;
-    padding: 0.2rem 0;
+  .recent h2 { margin: 0 0 1rem; }
+  .recent ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.4rem;
   }
-  .recent time { flex: none; color: var(--muted); font-size: 0.85rem; }
+  .recent a { display: block; line-height: 1.25; text-decoration: none; }
+  .recent a:hover span { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .recent img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 2;
+    object-fit: cover;
+    border-radius: 4px;
+    margin-bottom: 0.6rem;
+  }
+  .recent time { display: block; margin-top: 0.25rem; color: var(--muted); font-size: 0.85rem; }
+
+  /* A Mucha-style arch around his painting, in the bookcase's bronze and sage. */
+  .arch {
+    --bronze: #a17e55;
+    padding: 0.6rem;
+    border: 2px solid var(--bronze);
+    border-radius: 8rem 8rem 1rem 1rem;
+    background: #bcd0c0;
+    box-shadow: inset 0 0 0 3px var(--bg), inset 0 0 0 4px var(--bronze);
+  }
+  .arch img { border-radius: 7.3rem 7.3rem 0.8rem 0.8rem; }
+  :global(:root[data-theme='dark']) .arch { --bronze: #8a6a45; background: #2b3d39; }
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme='light'])) .arch { --bronze: #8a6a45; background: #2b3d39; }
+  }
+  .home-art { width: 14.5rem; }
+
+  /* Phones: a list, with the paintings small beside the titles. */
+  @media (max-width: 36rem) {
+    .recent ul { grid-template-columns: 1fr; gap: 1rem; }
+    .recent li { position: relative; padding-left: 8rem; min-height: 4.7rem; }
+    .recent img { position: absolute; left: 0; top: 0; width: 7rem; margin: 0; }
+  }
 </style>
