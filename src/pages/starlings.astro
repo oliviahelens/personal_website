@@ -25,20 +25,22 @@ import Base from '../layouts/Base.astro';
     --upper: #aec8bc;
     --mid: #e6e3c0;
     --low: #f4c385;
-    --glow: #e6a386;
-    --halo: #f8dab2;
-    --cloud: #f5ecd0;
+    --glow: #e69a7c;
+    --halo: #ffdca2;
+    --cloud: #f7efd6;
+    --shade: #c9b3a4;
+    --crown: #f7a95c;
     --sun: #d23a2f;
     --bird: #3a261f;
-    --far: #b98772;
+    --far: #cd957e;
     --land: #7f8d6f;
     --water: #888866;
     --reed: #43452b;
     margin: 1.75rem 0 1.5rem;
   }
-  :global(:root[data-theme='dark']) .flock { --high: #2c464e; --upper: #4a6a6a; --mid: #8f9074; --low: #c98f52; --glow: #a9594a; --halo: #e0a45e; --cloud: #a9a284; --sun: #e0513f; --bird: #120c09; --far: #6e443c; --land: #37412f; --water: #3c4636; --reed: #14140b; }
+  :global(:root[data-theme='dark']) .flock { --high: #2c464e; --upper: #4a6a6a; --mid: #8f9074; --low: #c98f52; --glow: #a9594a; --halo: #e0a45e; --cloud: #b9ab8b; --shade: #56565a; --crown: #ffd08a; --sun: #e0513f; --bird: #120c09; --far: #6e443c; --land: #37412f; --water: #3c4636; --reed: #14140b; }
   @media (prefers-color-scheme: dark) {
-    :global(:root:not([data-theme='light'])) .flock { --high: #2c464e; --upper: #4a6a6a; --mid: #8f9074; --low: #c98f52; --glow: #a9594a; --halo: #e0a45e; --cloud: #a9a284; --sun: #e0513f; --bird: #120c09; --far: #6e443c; --land: #37412f; --water: #3c4636; --reed: #14140b; }
+    :global(:root:not([data-theme='light'])) .flock { --high: #2c464e; --upper: #4a6a6a; --mid: #8f9074; --low: #c98f52; --glow: #a9594a; --halo: #e0a45e; --cloud: #b9ab8b; --shade: #56565a; --crown: #ffd08a; --sun: #e0513f; --bird: #120c09; --far: #6e443c; --land: #37412f; --water: #3c4636; --reed: #14140b; }
   }
   canvas {
     display: block;
@@ -79,6 +81,7 @@ import Base from '../layouts/Base.astro';
 </style>
 
 <script>
+  import { dusk } from '../lib/dusk';
   import { Flock } from '../lib/flock';
 
   const canvas = document.querySelector<HTMLCanvasElement>('#flock')!;
@@ -96,6 +99,8 @@ import Base from '../layouts/Base.astro';
   let [w, h, dpr, unit] = [1, 1, 1, 1];
   let flock: Flock;
   let bird = '#000';
+  let spark = ['#fff', '#fff'];
+  const sun = () => ({ x: (0.64 * w) / h, y: shore - 0.045, r: 0.05 });
 
   const random = (seed: number) => () => {
     seed = (seed * 16807) % 2147483647;
@@ -111,56 +116,10 @@ import Base from '../layouts/Base.astro';
     const p = scene.getContext('2d')!;
     p.scale(dpr, dpr);
     const line = h * shore;
-    const sky = p.createLinearGradient(0, 0, 0, line);
-    for (const [at, name] of [[0, 'high'], [0.24, 'upper'], [0.52, 'mid'], [0.8, 'low'], [1, 'glow']] as const) sky.addColorStop(at, c(name));
-    p.fillStyle = sky;
-    p.fillRect(0, 0, w, line + 1);
-    const [sx, sy, sr] = [w * 0.71, line - h * 0.052, h * 0.043];
-    const halo = p.createRadialGradient(sx, sy, sr * 0.6, sx, sy, sr * 7);
-    halo.addColorStop(0, c('halo'));
-    halo.addColorStop(1, c('halo') + '00');
-    p.globalAlpha = 0.55;
-    p.fillStyle = halo;
-    p.fillRect(0, 0, w, line);
-    p.globalAlpha = 1;
-    p.fillStyle = c('sun');
-    p.beginPath();
-    p.arc(sx, sy, sr, 0, 7);
-    p.fill();
-    // Drifts of cloud, each a heap of soft strokes, lit from beneath.
-    for (let i = 0; i < 9; i++) {
-      const y = line * (0.05 + 0.47 * ((i + chance() * 0.8) / 9));
-      const [x, long] = [chance() * w, w * (0.1 + chance() * 0.16)];
-      for (let k = 0; k < 60; k++) {
-        const u = chance() * 2 - 1;
-        const thick = h * 0.034 * (1 - u * u) * (0.35 + chance()) + 2;
-        const size = long * (0.1 + chance() * 0.2);
-        const soft = p.createRadialGradient(0, 0, 0, 0, 0, 1);
-        const colour = c(chance() < 0.16 ? 'low' : 'cloud');
-        soft.addColorStop(0, colour);
-        soft.addColorStop(0.45, colour + '99');
-        soft.addColorStop(1, colour + '00');
-        p.save();
-        p.translate(x + u * long, y - thick * (chance() * 1.2 - 0.3));
-        p.scale(size, thick);
-        p.globalAlpha = 0.13 + 0.12 * chance();
-        p.fillStyle = soft;
-        p.fillRect(-1, -1, 2, 2);
-        p.restore();
-      }
-    }
-    p.globalAlpha = 1;
-    // Long bars, low down.
-    p.fillStyle = c('glow');
-    for (let i = 0; i < 9; i++) {
-      const [x, y, long] = [chance() * w, line * (0.6 + chance() * 0.33), w * (0.1 + chance() * 0.24)];
-      p.globalAlpha = 0.1 + chance() * 0.14;
-      p.beginPath();
-      p.ellipse(x, y, long, h * (0.003 + chance() * 0.006), 0, 0, 7);
-      p.fill();
-    }
+    const names = ['high', 'upper', 'mid', 'low', 'glow', 'halo', 'cloud', 'shade', 'crown', 'sun'] as const;
+    dusk(p, w, h, shore, sun(), Object.fromEntries(names.map((n) => [n, c(n)])) as Record<(typeof names)[number], string>);
     // Two lines of far trees.
-    for (const [name, alpha, size, step] of [['far', 0.6, 0.034, 5], ['land', 0.95, 0.02, 3]] as const) {
+    for (const [name, alpha, size, step] of [['far', 0.85, 0.034, 5], ['land', 0.95, 0.02, 3]] as const) {
       p.globalAlpha = alpha;
       p.fillStyle = c(name);
       p.beginPath();
@@ -170,28 +129,26 @@ import Base from '../layouts/Base.astro';
       p.lineTo(w + 9, line + 1);
       p.fill();
     }
-    // Water: the same sky, upside down and squeezed.
+    // Water: the same sky upside down, a row at a time, and less steady the
+    // nearer it comes.
     p.globalAlpha = 1;
     p.setTransform(1, 0, 0, 1, 0, 0);
-    const deep = canvas.height - line * dpr;
-    p.save();
-    p.translate(0, line * dpr);
-    p.scale(1, -1);
-    p.drawImage(scene, 0, line * dpr * 0.4, canvas.width, line * dpr * 0.6, 0, -deep, canvas.width, deep);
-    p.restore();
+    const edge = Math.round(line * dpr);
+    const reach = canvas.width * 0.012;
+    for (let y = edge; y < canvas.height; y++) {
+      const down = (y - edge) / (canvas.height - edge);
+      const wave = Math.sin(y * (0.9 - down * 0.5)) + 0.6 * Math.sin(y * 0.37 + 2) + (chance() - 0.5) * 0.8;
+      const from = Math.max(0, Math.min(edge - 1, Math.round(edge - 1 - (y - edge) * 1.15 - wave * down * 5 * dpr)));
+      const shift = wave * reach * down;
+      p.drawImage(scene, 0, from, canvas.width, 1, shift - reach * 2, y, canvas.width + reach * 4, 1);
+    }
     p.scale(dpr, dpr);
     const depth = p.createLinearGradient(0, line, 0, h);
-    depth.addColorStop(0, c('water') + '22');
-    depth.addColorStop(1, c('water') + 'cc');
+    depth.addColorStop(0, c('water') + '1a');
+    depth.addColorStop(1, c('water') + 'c4');
     p.fillStyle = depth;
     p.fillRect(0, line, w, h - line);
-    p.fillStyle = c('high');
-    for (let i = 0; i < 70; i++) {
-      const down = chance() ** 1.4;
-      p.globalAlpha = 0.12 + chance() * 0.2;
-      p.fillRect(chance() * w - 30, line + 1 + down * (h - line), 15 + chance() * w * 0.12 * (0.3 + down), 0.6 + down);
-    }
-    p.globalAlpha = 1;
+    spark = [c('halo'), c('crown')];
 
     const r = reeds.getContext('2d')!;
     r.scale(dpr, dpr);
@@ -199,7 +156,7 @@ import Base from '../layouts/Base.astro';
     r.lineCap = 'round';
     for (let i = 0; i < w / 4.2; i++) {
       const x = chance() * w;
-      const thick = Math.abs(x / w - 0.42) * 1.7 + 0.12;
+      const thick = Math.abs(x / w - 0.62) * 1.75 + 0.03;
       if (chance() > thick) continue;
       const [tall, lean] = [h * (0.05 + chance() * 0.17 * Math.min(1, thick)), (chance() - 0.4) * h * 0.05];
       const [tx, ty] = [x + lean, h - tall];
@@ -264,6 +221,25 @@ import Base from '../layouts/Base.astro';
     put(size * 0.2, -out * 0.45, up * 0.5);
   }
 
+  // The sun's path on the water: slips of light that come and go.
+  const glints = Array.from({ length: 110 }, () => {
+    const down = Math.random() ** 1.25;
+    return { down, off: (Math.random() + Math.random() + Math.random() - 1.5) * (0.055 + down * 0.1), long: (0.006 + Math.random() * 0.02) * (0.55 + down), pace: 0.7 + Math.random() * 1.9, phase: Math.random() * 7, hue: Math.random() < 0.6 ? 0 : 1 };
+  });
+  function glitter() {
+    const [tall, line] = [h * dpr, h * shore * dpr];
+    for (const g of glints) {
+      const bright = Math.sin(flock.time * g.pace + g.phase);
+      if (bright <= 0) continue;
+      top.globalAlpha = bright * (0.9 - g.down * 0.4);
+      top.fillStyle = spark[g.hue];
+      top.beginPath();
+      top.ellipse((sun().x + g.off + Math.sin(flock.time * 0.6 + g.phase) * 0.003) * tall, line + 2 + g.down * (tall - line) * 0.94, g.long * tall * (0.5 + bright * 0.5), (0.0009 + g.down * 0.0016) * tall, 0, 0, 7);
+      top.fill();
+    }
+    top.globalAlpha = 1;
+  }
+
   function draw() {
     const { p, v, a, beat, count, hawk } = flock;
     pen.clearRect(0, 0, birds.width, birds.height);
@@ -301,6 +277,7 @@ import Base from '../layouts/Base.astro';
     top.scale(1, -1);
     top.drawImage(birds, 0, 0, canvas.width, line, 0, -deep, canvas.width, deep);
     top.restore();
+    glitter();
     top.drawImage(reeds, 0, 0);
   }
 
