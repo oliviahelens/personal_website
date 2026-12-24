@@ -1,6 +1,7 @@
 // Great letters to open a page with, in the manner of pen-flourished initials: each
 // swells from a hair to a full stroke and back, and fine lines curl about it.
 import { thicket, type Growth } from './brush';
+import { penwork, quill, tip, touch } from './penwork';
 type Random = () => number;
 type Pen = CanvasRenderingContext2D;
 type Point = readonly [number, number];
@@ -98,21 +99,6 @@ function shape(which: number, l: number, t: number, size: number) {
   return parts;
 }
 
-// A hairline that winds up at its end, with buds inside the curl.
-function tendril(pen: Pen, x: number, y: number, r: number, from: number, spin: number, turns = 1.6) {
-  pen.beginPath();
-  for (let i = 0; i <= 50; i++) {
-    const k = i / 50;
-    const far = r * (1 - k * 0.86);
-    const a = from + spin * k * turns * 2 * Math.PI;
-    pen.lineTo(x + Math.cos(a) * far, y + Math.sin(a) * far);
-  }
-  pen.stroke();
-  pen.beginPath();
-  pen.arc(x, y, r * 0.12, 0, 7);
-  pen.fill();
-}
-
 type Style = { letter: string | CanvasGradient; fine: string; second: string; ground?: string | CanvasGradient; edge?: string | CanvasGradient; growth?: Growth };
 // `down` is how far below the letter the longest tail may reach, `up` how far above.
 export function flourished(pen: Pen, l: number, t: number, box: number, down: number, up: number, style: Style, which: number, chance: Random) {
@@ -125,31 +111,18 @@ export function flourished(pen: Pen, l: number, t: number, box: number, down: nu
     pen.fillRect(l, t, box, box);
   }
   if (style.growth) thicket(pen, l, t, box, style.growth, chance);
-  // Fiddleheads, packed as close as they will go in the space the letter leaves.
-  pen.strokeStyle = pen.fillStyle = style.fine;
-  const m = pen.getTransform();
-  const clear = (x: number, y: number, r: number) => {
-    for (let i = 0; i < 9; i++) {
-      const [u, v] = [x + (i && Math.cos(i * 0.785) * r), y + (i && Math.sin(i * 0.785) * r)];
-      if (great.some((part) => pen.isPointInPath(part, m.a * u + m.e, m.d * v + m.f))) return false;
-    }
-    return true;
-  };
-  const placed: [number, number, number][] = [];
-  if (!style.growth) for (const [size, tries] of [[0.088, 160], [0.064, 260], [0.044, 420], [0.029, 700], [0.013, 500]]) {
-    const r = box * size;
-    pen.lineWidth = hair * (size > 0.05 ? 1 : 0.85);
-    for (let i = 0; i < tries; i++) {
-      const [x, y] = [l, t].map((from) => from + box * 0.05 + r + chance() * (box * 0.9 - 2 * r));
-      if (placed.some(([u, v, s]) => Math.hypot(u - x, v - y) < r + s + hair * 0.9) || !clear(x, y, r + box * 0.018)) continue;
-      placed.push([x, y, r]);
-      if (size > 0.02) tendril(pen, x, y, r, chance() * 7, chance() < 0.5 ? 1 : -1, size > 0.05 ? 2 : 1.5);
-      else {
-        pen.beginPath();
-        pen.arc(x, y, r * 0.6, 0, 7);
-        pen.fill();
-      }
-    }
+  if (!style.growth) {
+    // A fine line goes all round the letter, and the penwork fills the rest.
+    pen.strokeStyle = pen.fillStyle = style.fine;
+    pen.lineWidth = box * 0.036 + hair * 1.5;
+    for (const part of great) pen.stroke(part);
+    pen.globalCompositeOperation = 'destination-out';
+    pen.lineWidth = box * 0.036;
+    for (const part of great) pen.stroke(part);
+    for (const part of great) pen.fill(part);
+    pen.globalCompositeOperation = 'source-over';
+    const m = pen.getTransform();
+    penwork(pen, l, t, box, (x, y) => great.some((part) => pen.isPointInPath(part, m.a * x + m.e, m.d * y + m.f)), hair, chance);
   }
 
   if (style.edge) {
@@ -176,22 +149,23 @@ export function flourished(pen: Pen, l: number, t: number, box: number, down: nu
     // The tails: long, slow lines that leave together and part.
     const tail = (y: number, way: number, long: number, out: number, sway: number, colour: string, curl: number) => {
       pen.strokeStyle = pen.fillStyle = colour;
-      pen.lineWidth = hair;
       const x = l - box * 0.125 - out;
-      pen.beginPath();
-      pen.moveTo(l - hair, y);
-      pen.bezierCurveTo(x - sway, y + way * long * 0.18, x + sway * 1.1, y + way * long * 0.55, x - sway * 0.2, y + way * (long - curl));
-      pen.stroke();
-      // It ends in a curl, turned to whichever side has room.
       const side = sway > 0 ? -1 : 1;
-      tendril(pen, x - sway * 0.2 + side * curl, y + way * (long - curl), curl, side > 0 ? Math.PI : 0, -side * way, 1.5);
-      for (const k of [0.32, 0.5, 0.68]) {
-        const u = 1 - k;
-        const px = u * u * u * (l - hair) + 3 * u * u * k * (x - sway) + 3 * u * k * k * (x + sway * 1.1) + k * k * k * (x - sway * 0.2);
-        const py = y + way * (3 * u * u * k * long * 0.18 + 3 * u * k * k * long * 0.55 + k * k * k * (long - curl));
-        pen.beginPath();
-        pen.ellipse(px - side * box * 0.022, py, box * 0.009, box * 0.026, way * side * 0.5, 0, 7);
-        pen.fill();
+      const [a, b, c, d] = [[l - hair, y], [x - sway, y + way * long * 0.18], [x + sway * 1.1, y + way * long * 0.55], [x - sway * 0.2, y + way * (long - curl)]] as Point[];
+      const line = Array.from({ length: 31 }, (_, i) => along([a, b, c, d], i / 30) as [number, number]);
+      // It bends over at the end, to whichever side has room.
+      for (let i = 1; i <= 16; i++) {
+        const turn = (side > 0 ? Math.PI : 0) - side * way * (i / 16) * 4.1;
+        const far = curl * (1 - (i / 16) * 0.42);
+        line.push([d[0] + side * curl + Math.cos(turn) * far, d[1] + Math.sin(turn) * far]);
+      }
+      quill(pen, line, hair * 1.9, hair * 0.75);
+      const [p, q] = line.slice(-2);
+      tip(pen, ...q, Math.atan2(q[1] - p[1], q[0] - p[0]), curl * 0.62, 1, chance(), hair);
+      for (let k = 0.2 + chance() * 0.08, i = 0; k < 0.86; k += Math.max(0.1, (box * 0.075) / long) + chance() * 0.07, i++) {
+        const [u, v] = [along([a, b, c, d], k), along([a, b, c, d], k + 0.02)];
+        const turn = i % 2 ? 1 : -1;
+        touch(pen, ...(u as [number, number]), Math.atan2(v[1] - u[1], v[0] - u[0]) + turn * 0.6, box * (0.075 - k * 0.03 + chance() * 0.02), -turn * 0.25, 0.3);
       }
     };
     const w = box * 0.05;
