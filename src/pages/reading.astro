@@ -1,11 +1,9 @@
 ---
 import Base from '../layouts/Base.astro';
-import BookShelf from '../components/BookShelf.astro';
 import Bookcase from '../components/Bookcase.astro';
-import { fetchReadingShelves } from '../lib/goodreads';
+import { readingShelves } from '../lib/goodreads';
 
-const { currentlyReading, read, favorites } = await fetchReadingShelves();
-const hasAny = currentlyReading.length + read.length + favorites.length > 0;
+const shelves = readingShelves();
 const profile = 'https://www.goodreads.com/user/show/178728194-olivia-scharfman';
 ---
 <Base
@@ -14,14 +12,7 @@ const profile = 'https://www.goodreads.com/user/show/178728194-olivia-scharfman'
 >
   <h1>Bookshelves</h1>
 
-  <p>Pulled from my <a href={profile}>Goodreads</a>.</p>
+  <p>Pick a spine to pull a book out. Most are from my <a href={profile}>Goodreads</a>.</p>
 
-  <BookShelf title="Currently reading" books={currentlyReading} showRating={false} />
-  <BookShelf title="Favorites" books={favorites} />
-  {read.length > 0 && <Bookcase title="Read" books={read} />}
-
-  {!hasAny && (
-    <p>Nothing is loading from Goodreads right now &mdash; my shelves live
-    <a href={profile}>over here</a>.</p>
-  )}
+  <Bookcase shelves={shelves} />
 </Base>

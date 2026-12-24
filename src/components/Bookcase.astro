@@ -1,13 +1,12 @@
 ---
-// Books as spines on wooden shelves. Each spine is a link to Goodreads; the
+// Books as spines in one bookcase, with a labelled plate per shelf. Each spine is a link to Goodreads; the
 // script below turns a click into pulling the book out to show its cover.
-import type { Book } from '../lib/goodreads';
+import type { Shelf } from '../lib/goodreads';
 
 interface Props {
-  title: string;
-  books: Book[];
+  shelves: Shelf[];
 }
-const { title, books } = Astro.props;
+const { shelves } = Astro.props;
 
 // Stable per-book variety, so a book keeps its shape between builds.
 const hash = (s: string) => {
@@ -24,7 +23,7 @@ const luminance = (rgb: number[]) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
-const spines = books.map((book) => {
+const cases = shelves.map(({ label, books }) => ({ label, spines: books.map((book) => {
   const h = hash(book.link);
   const rgb = book.spine ?? CLOTH[h % CLOTH.length];
   // Curly quotes turn sideways in vertical text, so spines use straight ones.
@@ -41,28 +40,32 @@ const spines = books.map((book) => {
       `--h:${80 + ((h >>> 8) % 21)}%`,
     ].join(';'),
   };
-});
+}) }));
 
 const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
 ---
-<section class="shelf">
-  <h2>{title}</h2>
-  <ul class="case" role="list">
-    {spines.map(({ book, short, banded, style }) => (
-      <li style={style}>
-        <a
-          class:list={['spine', { banded }]}
-          href={book.link}
-          title={book.title}
-          aria-label={`${book.title}${book.author ? ` by ${book.author}` : ''}`}
-          data-title={book.title}
-          data-author={book.author}
-          data-cover={book.cover || undefined}
-          data-stars={book.rating > 0 ? stars(book.rating) : undefined}
-        ><span>{short}</span></a>
-      </li>
-    ))}
-  </ul>
+<div class="bookcase">
+  {cases.map(({ label, spines }) => (
+    <section>
+      <h2><span>{label}</span></h2>
+      <ul class="case" role="list">
+        {spines.map(({ book, short, banded, style }) => (
+          <li style={style}>
+            <a
+              class:list={['spine', { banded }]}
+              href={book.link}
+              title={book.title}
+              aria-label={`${book.title}${book.author ? ` by ${book.author}` : ''}`}
+              data-title={book.title}
+              data-author={book.author}
+              data-cover={book.cover || undefined}
+              data-stars={book.rating > 0 ? stars(book.rating) : undefined}
+            ><span>{short}</span></a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
 
   <dialog class="pulled" aria-labelledby="pulled-title">
     <img alt="" />
@@ -74,7 +77,7 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
       <form method="dialog"><button>Put it back</button></form>
     </div>
   </dialog>
-</section>
+</div>
 
 <script>
   const dialog = document.querySelector<HTMLDialogElement>('.pulled')!;
@@ -106,29 +109,54 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
 </script>
 
 <style>
-  .case {
+  .bookcase {
     --row: 11.5rem; /* one shelf, board included */
     --board: 0.8rem;
     --wood: #b98f5f;
     --wood-dark: #8d6840;
     --back: #ead9b5;
+    margin: 2rem 0;
+    border: solid var(--wood);
+    border-width: 0 0.7rem;
+    border-radius: 3px 3px 0 0;
+  }
+
+  /* The label sits on the board above its shelf, like a brass plate. */
+  .bookcase h2 {
+    margin: 0;
+    padding: 0.4rem 0 0.5rem;
+    background: var(--wood);
+    box-shadow: inset 0 -0.2rem var(--wood-dark);
+    text-align: center;
+    line-height: 1;
+  }
+  .bookcase h2 span {
+    display: inline-block;
+    padding: 0.32rem 0.9rem;
+    border: 1px solid #8a6a24;
+    border-radius: 2px;
+    background: linear-gradient(#e9cf86, #cfae58);
+    color: #33270c;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+  }
+
+  .case {
     list-style: none;
     margin: 0;
     padding: 0 0.6rem;
     display: flex;
     flex-wrap: wrap;
-    border: solid var(--wood);
-    border-width: 0.8rem 0.7rem 0;
-    border-radius: 3px 3px 0 0;
     background: repeating-linear-gradient(
       var(--back) 0 calc(var(--row) - var(--board)),
       var(--wood) calc(var(--row) - var(--board)) calc(var(--row) - 0.2rem),
       var(--wood-dark) calc(var(--row) - 0.2rem) var(--row)
     );
   }
-  :global(:root[data-theme='dark']) .case { --wood: #5c4529; --wood-dark: #3a2b19; --back: #2a2519; }
+  :global(:root[data-theme='dark']) .bookcase { --wood: #5c4529; --wood-dark: #3a2b19; --back: #2a2519; }
   @media (prefers-color-scheme: dark) {
-    :global(:root:not([data-theme='light'])) .case { --wood: #5c4529; --wood-dark: #3a2b19; --back: #2a2519; }
+    :global(:root:not([data-theme='light'])) .bookcase { --wood: #5c4529; --wood-dark: #3a2b19; --back: #2a2519; }
   }
 
   /* Books stretch a touch so each shelf is full; the last one is left loose. */
@@ -198,7 +226,7 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
   @keyframes pull { from { transform: translateY(2rem) scale(0.94); opacity: 0; } }
 
   @media (max-width: 26rem) {
-    .case { --row: 10.5rem; }
+    .bookcase { --row: 10.5rem; }
     .pulled img { width: 6.5rem; }
   }
   @media (prefers-reduced-motion: reduce) {

@@ -8,6 +8,7 @@
 import data from '../data/books.json';
 // Goodreads IDs of books kept on Goodreads but left off this page.
 import hidden from '../data/hidden-books.json';
+import { MORE_PLAYS, MORE_POETRY, MORE_STORIES, PLAYS, POETRY, STORIES } from '../data/shelves';
 import { coverFor, spineFor } from './images';
 
 export interface Book {
@@ -57,20 +58,45 @@ const byReadDesc = (a: Book, b: Book) =>
 const byAddedDesc = (a: Book, b: Book) =>
   (b.dateAdded?.valueOf() ?? 0) - (a.dateAdded?.valueOf() ?? 0);
 
-export interface ReadingShelves {
-  currentlyReading: Book[];
-  read: Book[];
-  favorites: Book[];
+export interface Shelf {
+  label: string;
+  books: Book[];
 }
 
-export async function fetchReadingShelves(): Promise<ReadingShelves> {
-  const skip = new Set((hidden as { id: string }[]).map((h) => h.id));
-  const rows = (data as Row[]).filter((r) => !skip.has(r.id));
+const extra = ([title, author]: [string, string]): Book => ({
+  title,
+  author,
+  link: `https://www.goodreads.com/search?q=${encodeURIComponent(`${title.replace('G-d', 'God')} ${author}`)}`,
+  cover: '',
+  spine: null,
+  rating: 0,
+  readAt: null,
+  dateAdded: null,
+});
+
+// The bookcase, shelf by shelf. Each book stands on the first shelf that
+// claims it, so nothing (a second edition included) appears twice.
+export function readingShelves(): Shelf[] {
+  const placed = new Set<string>((hidden as { id: string }[]).map((h) => h.id));
+  const rows = data as Row[];
   if (!rows.length) console.warn('[books] src/data/books.json is empty');
-  const pick = (f: (r: Row) => boolean) => rows.filter(f).map(toBook);
-  return {
-    currentlyReading: pick((r) => r.shelf === 'currently-reading').sort(byAddedDesc),
-    read: pick((r) => r.shelf === 'read').sort(byReadDesc),
-    favorites: pick((r) => r.favorite).sort(byReadDesc),
+  const name = (r: Row) => `${r.title}|${r.author}`;
+  const take = (f: (r: Row) => boolean) => {
+    const found = rows.filter((r) => {
+      if (placed.has(r.id) || placed.has(name(r)) || !f(r)) return false;
+      placed.add(r.id).add(name(r));
+      return true;
+    });
+    return found.map(toBook);
   };
+  const read = (ids: string[]) => take((r) => r.shelf === 'read' && ids.includes(r.id)).sort(byReadDesc);
+
+  return [
+    { label: 'Currently reading', books: take((r) => r.shelf === 'currently-reading').sort(byAddedDesc) },
+    { label: 'Favorites', books: take((r) => r.favorite).sort(byReadDesc) },
+    { label: 'Plays', books: [...read(PLAYS), ...MORE_PLAYS.map(extra)] },
+    { label: 'Poetry', books: [...read(POETRY), ...MORE_POETRY.map(extra)] },
+    { label: 'Short stories & novelettes', books: [...read(STORIES), ...MORE_STORIES.map(extra)] },
+    { label: 'Everything else', books: take((r) => r.shelf === 'read').sort(byReadDesc) },
+  ].filter((s) => s.books.length > 0);
 }
