@@ -1,10 +1,12 @@
 // Pages for a book that has no first or last one and never shows the same one
 // twice: an unknown script, a number that follows from nothing, painted initials,
 // whole-page plates, and engravings.
-import { engrave } from './engraving';
-import { letter, room, type Width } from './hand';
-import { dress, flower, frame, gild, initial, vine, wreath } from './ornament';
-import { pictures } from './pictures';
+import { count as things, engrave } from './engraving';
+import { flourish, letter, room, type Width } from './hand';
+import { dress, flower, frame, gild, initial, mix, vine, wreath } from './ornament';
+import { colours, pictures, sprigs } from './pictures';
+import { count as capitals } from './initials';
+import { unlike, upto } from './unlike';
 import { natural, small, type Inks, type Plate, type Sky } from './natural';
 const seeded = (seed: number) => () => {
   seed = (seed + 0x6d2b79f5) | 0;
@@ -227,18 +229,22 @@ function keep(key: string, w: number, h: number, draw: (pen: CanvasRenderingCont
   return made;
 }
 
+// Whether a page is a plate, rather than writing.
+export const pictured = (layout: number) => seeded(layout)() < 0.46;
+
 // Writes one page. The layout seed says what goes where, and the letter seed only
 // which letters it is in, so the same page can be made to say something else.
 // Gives back where each letter stands.
-export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side: 'left' | 'right', inks: Inks, font: string, layout: number, letters: number, sky: Sky): Spot[] {
+export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side: 'left' | 'right', inks: Inks, font: string, layout: number, letters: number, sky: Sky, facing?: string[]): Spot[] {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   [canvas.width, canvas.height] = [Math.round(wide * dpr), Math.round(tall * dpr)];
   const top = canvas.getContext('2d', { willReadFrequently: true })!;
   const chance = seeded(layout);
+  const roll = chance(); // what kind of page
   const spell = seeded(letters);
   const between = (a: number, b: number) => a + chance() * (b - a);
   const { ink, red, gold, green, blue, paper } = inks;
-  const name = `${layout} ${canvas.width} ${ink} ${paper}`;
+  const name = `${layout} ${canvas.width} ${ink} ${paper} ${facing}`;
   top.lineCap = top.lineJoin = 'round';
   const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   // Pictures are drawn apart and laid in, since they take a while and a page is
@@ -262,9 +268,9 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
           const [iw, ih] = [image.width * scale, image.height * scale];
           pen.drawImage(image, (i % cols) * cw + (cw - iw) / 2, Math.floor(i / cols) * ch + (ch - ih) / 2, iw, ih);
         });
-      } else if (kind === 'engraving') pen.drawImage(engrave(w, choose, rgb(ink), { red: rgb(red), gold: rgb(gold), green: rgb(green) }), 0, (h - w) / 2);
+      } else if (kind === 'engraving') pen.drawImage(engrave(unlike('engraving', layout, upto(things), choose), w, choose, rgb(ink), { red: rgb(red), gold: rgb(gold), green: rgb(green) }), 0, (h - w) / 2);
       else {
-        const plate = kind[Math.floor(choose() * kind.length)];
+        const plate = unlike('drawing', layout, kind, choose);
         const scale = w * 0.49;
         pen.translate(w / 2, h / 2);
         pen.scale(scale, scale);
@@ -285,17 +291,19 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
 
   const stand: Spot[] = [];
   // Words, of letters whose widths the layout settles, spread to fill the line.
-  const line = (x: number, y: number, long: number, size: number, colour: string, full = true) => {
+  const line = (x: number, y: number, long: number, size: number, colour: string, full = true, opens = '', grand = 1) => {
+    const takes = (w: Width) => room[w] * size * (w === 'first' ? grand : 1);
     const words: Width[][] = [];
     const gap = size * 0.72;
     let used = -gap;
     for (let miss = 0; miss < 4; ) {
       const count = 1 + Math.floor(chance() ** 1.15 * (8 - miss * 2));
       const word = Array.from({ length: count }, (_, i): Width => {
+        if (opens && !words.length && !i) return 'first';
         const roll = chance();
         return i === count - 1 && count > 1 && roll < 0.4 ? 'last' : roll < 0.42 ? 'narrow' : roll < 0.89 ? 'middling' : 'wide';
       });
-      const width = word.reduce((sum, w) => sum + room[w], 0) * size;
+      const width = word.reduce((sum, w) => sum + takes(w), 0);
       if (used + gap + width > long) miss++;
       else {
         words.push(word);
@@ -304,13 +312,16 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
     }
     const spread = gap + (full && words.length > 1 ? Math.min(size * 1.1, (long - used) / (words.length - 1)) : 0);
     let at = x;
-    top.strokeStyle = colour;
     for (const word of words) {
       top.globalAlpha = 0.84 + chance() * 0.16; // a quill runs dry, and is dipped again
       for (const w of word) {
-        letter(top, at, y, size, w, spell() ** 1.25);
-        stand.push([(at - size * 0.04) * dpr, (y - size * 0.84) * dpr, room[w] * size * dpr, size * 2.47 * dpr]);
-        at += room[w] * size;
+        top.strokeStyle = top.fillStyle = w === 'first' ? opens : colour;
+        // A great capital stands on the line and rises above it.
+        const s = w === 'first' ? size * grand : size;
+        const which = s > size ? (unlike('capital', `${layout} ${Math.round((y / tall) * 100)}`, upto(5), chance, 3) + 0.5) / 5 : spell() ** 1.25;
+        letter(top, at, y + (size - s) * 0.8, s, w, which);
+        stand.push([(at - size * 0.04) * dpr, (y - size * 1.1 - (s - size) * 1.9) * dpr, takes(w) * dpr, (size * 3.02 + (s - size) * 2.8) * dpr]);
+        at += takes(w);
       }
       at += spread;
     }
@@ -323,7 +334,7 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
   const [base, power] = folio(chance);
   const type = Math.max(12, wide * 0.046);
   const number = (x: number) => {
-    top.fillStyle = red;
+    top.fillStyle = facing?.[0] ?? red;
     top.font = `${type}px Fell, ${font}`;
     const long = top.measureText(base).width;
     const l = side === 'left' ? x : wide - x - long - (power ? type * 0.45 : 0);
@@ -332,8 +343,8 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
     top.fillText(power, l + long + 1, tall * 0.074 - type * 0.38);
   };
 
-  const size = Math.max(5, wide / 50); // a letter's height
-  const row = size * 2.5;
+  const size = Math.max(3.5, wide / 75); // the height of a letter's body
+  const row = size * 3.05;
   const mark = (x: number, y: number, r: number, colour: string) => {
     top.fillStyle = colour;
     top.beginPath();
@@ -341,13 +352,10 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
     top.fill();
   };
 
-  const roll = chance();
-  if (roll < 0.44) {
+  if (roll < 0.46) {
     // A plate in a gilded frame, sometimes with a round head, and a line beneath.
-    number(margin);
     const [l, t, w, h]: Spot = [margin, tall * 0.115, wide - 2 * margin, tall * 0.735];
-    const arch = chance() < 0.36;
-    paint((pen, chance) => frame(pen, l, t, w, h, inks, dress(pen, inks, chance, wide), arch, chance));
+    const arch = chance() < 0.56;
     const across = w * (arch ? 0.84 : 0.92);
     const high = Math.min(across * 1.24, h - (arch ? h * 0.13 : 10));
     top.save();
@@ -361,6 +369,9 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
     }
     picture(l + (w - across) / 2, t + (arch ? h - high - h * 0.025 : (h - high) / 2), across, high, [natural, natural, 'engraving', plates], !arch);
     top.restore();
+    facing = colours(layout);
+    number(margin);
+    paint((pen, chance) => frame(pen, l, t, w, h, inks, dress(pen, inks, chance, wide, facing), arch, chance));
     const wideLine = w * between(0.5, 0.8);
     line(l + (w - wideLine) / 2, tall * 0.9, wideLine, size, ink);
     return stand;
@@ -369,7 +380,8 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
   // Written pages: in two columns, in one with a painted margin, bordered all
   // round, or in verse.
   const narrow = wide < 230;
-  const kind = roll < 0.68 ? 'columns' : roll < 0.83 ? 'margin' : roll < 0.92 ? 'border' : 'verse';
+  const kind = roll < 0.6 ? 'columns' : roll < 0.76 ? 'margin' : roll < 0.83 ? (narrow ? 'margin' : 'border') : roll < 0.95 ? 'flower' : 'verse';
+  const [bright, other] = facing ?? [red, mix(blue, ink, 0.35)];
   const outer = kind === 'margin' ? wide * 0.27 : kind === 'border' ? wide * 0.205 : margin;
   const inner = kind === 'border' ? wide * 0.205 : margin;
   const start = side === 'left' ? outer : inner;
@@ -381,31 +393,70 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
   const head = tall * (kind === 'border' ? 0.212 : 0.132);
   const rows = Math.floor((tall * (kind === 'border' ? 0.635 : 0.79)) / row);
 
+  if (kind === 'flower') {
+    // A few lines in a large hand, and beneath them one flower and what came to it.
+    const big = size * 1.32;
+    const few = 5 + Math.floor(chance() * 4);
+    let y = head + big * 0.6;
+    for (let r = 0; r < few; r++, y += big * 3.05) {
+      const long = body * (r ? between(0.72, 1) : 0.94);
+      line(start + (body - long) / 2, y, long, big, r ? ink : bright, r > 0 && r < few - 1, r ? '' : other, 1.7);
+    }
+    y -= big * 0.9;
+    const floor = tall * 0.935;
+    paint((pen, chance) => {
+      pen.imageSmoothingQuality = 'high';
+      const [plant, one, two] = sprigs(`${layout} flower`, ['plants', 'creatures', 'creatures']);
+      if (!plant) return;
+      const fit = Math.min((floor - y) / plant.height, (body * 0.72) / plant.width);
+      const [w, h] = [plant.width * fit, plant.height * fit];
+      const lean = (chance() - 0.5) * body * 0.16;
+      pen.drawImage(plant, wide / 2 - w / 2 + lean, floor - h, w, h);
+      [one, two].forEach((it, i) => {
+        if (!it || (i && chance() < 0.35)) return;
+        const s = (wide * (0.13 + chance() * 0.05)) / Math.max(it.width, it.height);
+        const side = i ? 1 : -1;
+        const gap = (body - w) / 2 + side * lean;
+        const x = side < 0 ? start + Math.min(gap * 0.5, wide * 0.09) : start + body - Math.min(gap * 0.5, wide * 0.09);
+        pen.save();
+        pen.translate(x, y + (floor - y) * (i ? 0.72 + chance() * 0.18 : 0.12 + chance() * 0.3));
+        pen.rotate(side * (0.25 + chance() * 0.5));
+        pen.drawImage(it, (-it.width * s) / 2, (-it.height * s) / 2, it.width * s, it.height * s);
+        pen.restore();
+      });
+    });
+    return stand;
+  }
+
   if (kind === 'verse') {
     // Stanzas down the middle, each line begun in colour, and a flourish to end.
     let y = head + row;
     const stanza = 4 + Math.floor(chance() * 3);
     const deep = Math.floor((rows - 4) / (stanza + 1.2));
-    const tint = [red, blue, green][Math.floor(chance() * 3)];
+    const tint = bright;
     for (let s = 0; s < deep; s++, y += row * 1.2)
       for (let r = 0; r < stanza; r++, y += row) {
         const long = body * between(0.62, 0.86) - (r % 2 ? size * 3 : 0);
         const x = wide * 0.16 + (r % 2 ? size * 3 : 0);
-        if (!r) mark(x - size * 1.5, y + size * 0.55, size * 0.42, gold);
-        line(x, y, long, size * 1.08, r ? ink : tint, false);
+        line(x, y, long, size * 1.08, r ? ink : tint, false, r ? '' : other, 1.7);
       }
     const end = (y + tall * 0.93) / 2 - row * 0.4;
     paint((pen, chance) => {
-      const d = dress(pen, inks, chance, wide);
+      const d = dress(pen, inks, chance, wide, facing);
       const w = Math.min(wide * 0.13, (tall * 0.95 - y) * 0.9);
+      if (chance() < 0.6) {
+        const loops = 3 + 2 * Math.floor(chance() * 2);
+        flourish(pen, wide / 2, end, Math.min(body * 0.72, w * loops * 1.3), loops, ink, bright);
+        return;
+      }
       for (const s of [-1, 1]) vine(pen, wide / 2 + s * w * 0.3, end, s > 0 ? 0 : Math.PI, w * 2, w, d, chance, s);
-      flower(pen, wide / 2, end, w * 0.3, d.flowers[0], d, 6);
+      flower(pen, wide / 2, end, w * 0.3, d.flowers[0]);
     });
     return stand;
   }
 
-  const capital = kind === 'border' ? 6 : chance() < 0.72 ? (chance() < 0.5 ? 5 : 4) : 0; // how many lines the initial stands beside
-  const pictured = kind !== 'border' && chance() < 0.42 ? Math.floor(chance() * columns) : -1;
+  const capital = kind === 'border' ? 7 : chance() < 0.72 ? (chance() < 0.5 ? 6 : 5) : 0; // how many lines the initial stands beside
+  const held = kind !== 'border' && chance() < 0.42 ? Math.floor(chance() * columns) : -1;
   const breadth = across * (columns === 1 ? 0.7 : 1);
   const deep = Math.ceil((breadth * 1.1) / row) + 1;
   const from = 7 + Math.floor(chance() * Math.max(1, rows - deep - 10));
@@ -414,22 +465,19 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
     const left = start + c * (across + gutter);
     let fresh = c === 0;
     let rubric = true;
-    let lines = 5 + Math.floor(chance() * 6);
+    let lines = 7 + Math.floor(chance() * 7);
     for (let r = 0; r < rows; r++) {
-      if (c === pictured && r >= from && r < from + deep) continue;
+      if (c === held && r >= from && r < from + deep) continue;
       const y = head + r * row;
       const beside = !c && r < capital ? box + size * 1.2 : 0;
       const last = --lines <= 0 || r === rows - 1;
-      let at = beside;
-      if (fresh && !beside) {
-        mark(left + size * 0.5, y + size * 0.55, size * 0.46, [red, blue, green][Math.floor(chance() * 3)]);
-        at = size * 1.6;
-      }
-      const tint = r && fresh && rubric ? red : !r && !c && capital ? red : ink;
-      line(left + at, y, (last ? Math.max(at + size * 4, across * between(0.4, 0.9)) : across) - at, size, tint, !last);
+      const at = beside;
+      const opens = fresh && !beside ? (rubric ? other : bright) : '';
+      const tint = r && fresh && rubric ? bright : !r && !c && capital ? bright : ink;
+      line(left + at, y, (last ? Math.max(at + size * 4, across * between(0.4, 0.9)) : across) - at, size, tint, !last, opens);
       fresh = last;
       if (last) {
-        lines = 4 + Math.floor(chance() * 7);
+        lines = 5 + Math.floor(chance() * 9);
         rubric = chance() < 0.4;
       }
     }
@@ -437,9 +485,9 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
 
   if (capital || kind !== 'columns')
     paint((pen, chance) => {
-      const d = dress(pen, inks, chance, wide);
-      const [l, t] = [start, head - size * 0.75];
-      const foot = head + rows * row - size;
+      const d = dress(pen, inks, chance, wide, facing);
+      const [l, t] = [start, head - size * 0.95];
+      const foot = head + rows * row - size * 1.4;
       if (kind === 'border') {
         const w = wide * 0.105;
         const [x0, x1, y0, y1] = [wide * 0.095, wide * 0.905, tall * 0.135, tall * 0.905];
@@ -447,7 +495,7 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
         vine(pen, x1, y1 - w * 0.6, -Math.PI / 2, y1 - y0 - w * 1.2, w, d, chance, 1);
         vine(pen, x0 + w * 0.6, y1, 0, x1 - x0 - w * 1.2, w, d, chance, -1);
         vine(pen, x1 - w * 0.6, y0, Math.PI, x1 - x0 - w * 1.2, w, d, chance, -1);
-        for (const x of [x0, x1]) for (const y of [y0, y1]) flower(pen, x, y, w * 0.34, d.flowers[0], d, 6);
+        for (const x of [x0, x1]) for (const y of [y0, y1]) flower(pen, x, y, w * 0.34, d.flowers[0]);
         const [il, it, iw, ih] = [x0 + w * 0.62, y0 + w * 0.62, x1 - x0 - w * 1.24, y1 - y0 - w * 1.24];
         pen.strokeStyle = gild(pen, gold, 0, 0, wide);
         pen.lineWidth = 1.8;
@@ -457,15 +505,34 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
         pen.strokeRect(il + 2.4, it + 2.4, iw - 4.8, ih - 4.8);
       } else if (kind === 'margin') {
         const w = wide * 0.155;
-        const x = side === 'left' ? outer - wide * 0.1 - 0.01 * wide : wide - outer + wide * 0.11;
-        vine(pen, x, t, Math.PI / 2, foot - t, w, d, chance, side === 'left' ? 1 : -1);
+        const x = side === 'left' ? wide * 0.16 : wide * 0.84;
+        const strewn = chance() < 0.6 ? sprigs(`${layout} margin`, ['plants', 'creatures', 'plants', 'creatures', 'plants']) : [];
+        if (strewn.length < 3) vine(pen, x, t, Math.PI / 2, foot - t, w, d, chance, side === 'left' ? 1 : -1);
+        else {
+          // Or the margin is strewn with whatever was picked or caught that day.
+          pen.imageSmoothingQuality = 'high';
+          const most = narrow ? 3 : 5;
+          let y = foot;
+          for (const [i, it] of strewn.slice(0, most).entries()) {
+            const plant = i % 2 === 0;
+            const s = Math.min((wide * (plant ? 0.18 : 0.12)) / it.width, ((foot - t) * (plant ? 0.27 : 0.1)) / it.height);
+            const [iw, ih] = [it.width * s, it.height * s];
+            if (y - ih < t) break;
+            pen.save();
+            pen.translate(x + (chance() - 0.5) * wide * 0.02, y - ih / 2);
+            pen.rotate(plant ? (chance() - 0.5) * 0.24 : (chance() - 0.5) * 1.5);
+            pen.drawImage(it, -iw / 2, -ih / 2, iw, ih);
+            pen.restore();
+            y -= ih + (foot - t) * 0.035;
+          }
+        }
       }
       // Its tails go down the edge of the page, unless a vine is there already.
       const free = kind !== 'margin' || side === 'right';
-      if (capital) initial(pen, l, t, box, free ? (foot - t - box) * (0.55 + chance() * 0.45) : 0, free ? tall * 0.028 : 0, inks, kind === 'border', chance);
+      if (capital) initial(pen, l, t, box, free ? (foot - t - box) * (0.55 + chance() * 0.45) : 0, free ? tall * 0.028 : 0, inks, facing, kind === 'border', unlike('initial', layout, upto(capitals), chance, 3), chance);
     });
-  if (pictured < 0) return stand;
-  picture(start + pictured * (across + gutter) + (across - breadth) / 2, head + (from - 0.3) * row, breadth, breadth * 1.1, [small, 'engraving']);
+  if (held < 0) return stand;
+  picture(start + held * (across + gutter) + (across - breadth) / 2, head + (from - 0.3) * row, breadth, breadth * 1.1, [small, 'engraving']);
   return stand;
 }
 

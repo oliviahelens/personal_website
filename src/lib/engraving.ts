@@ -196,8 +196,9 @@ const things: ((chance: Random) => { surfaces: Surface[]; tip: number; spin: num
 const light = unit([-0.55, 0.62, 0.62]);
 
 // Draws one, in a square this many pixels across.
-export function engrave(size: number, chance: Random, ink: number[], washes: Record<string, number[]>): HTMLCanvasElement {
-  const { surfaces, tip, spin, lean = 0 } = things[Math.floor(chance() * things.length)](chance);
+export const count = things.length;
+export function engrave(thing: number, size: number, chance: Random, ink: number[], washes: Record<string, number[]>): HTMLCanvasElement {
+  const { surfaces, tip, spin, lean = 0 } = things[thing](chance);
   const [ct, st, cs, ss, cl, sl] = [Math.cos(tip), Math.sin(tip), Math.cos(spin), Math.sin(spin), Math.cos(lean), Math.sin(lean)];
   const seen = ([x, y, z]: Vector): Vector => {
     const [a, c] = [x * cs - z * ss, x * ss + z * cs];

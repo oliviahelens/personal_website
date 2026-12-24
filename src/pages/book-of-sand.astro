@@ -58,13 +58,13 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
     <button type="button" class="edge right" aria-label="Turn to the last page"></button>
   </div>
 
-  <p class="credit">After “The Book of Sand” by Jorge Luis Borges. Plates by Maria Sibylla Merian, Dru Drury, Edward Lowe and Ernst Haeckel.</p>
+  <p class="credit">After “The Book of Sand” by Jorge Luis Borges. Plates by Pierre-Joseph Redouté, Maria Sibylla Merian, Dru Drury, Edward Lowe and Ernst Haeckel.</p>
 </Base>
 
 <script>
   import type { Inks } from '../lib/natural';
-  import { arrived, clean, gather } from '../lib/pictures';
-  import { grains, page, tones, type Grain, type Spot } from '../lib/sand';
+  import { arrived, clean, colours, gather } from '../lib/pictures';
+  import { grains, page, pictured, tones, type Grain, type Spot } from '../lib/sand';
 
   type Side = 'left' | 'right';
   const book = document.querySelector<HTMLElement>('#book')!;
@@ -87,6 +87,7 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
   // what is left when its writing is disturbed.
   type Leaf = {
     layout: number;
+    facing?: string[]; // the colours of the plate it lies beside
     other: HTMLCanvasElement;
     letters: Spot[];
     up: Set<number>; // the letters in the air
@@ -103,13 +104,12 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
     inks = { ink: at('ink'), red: at('red'), gold: at('gold'), green: at('green'), blue: at('blue'), rose: at('rose'), paper: at('paper') };
     hues = [...Object.values(inks).map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))), ...tones];
   }
-  const write = (canvas: HTMLCanvasElement, side: Side, layout: number) =>
-    page(canvas, spread.clientWidth / 2, spread.clientHeight, side, inks, getComputedStyle(book).fontFamily, layout, seed(), sky);
-  function fresh(side: Side) {
+  const write = (canvas: HTMLCanvasElement, side: Side, layout: number, facing?: string[]) =>
+    page(canvas, spread.clientWidth / 2, spread.clientHeight, side, inks, getComputedStyle(book).fontFamily, layout, seed(), sky, facing);
+  function fresh(side: Side, layout = seed(), facing?: string[]) {
     const canvas = document.createElement('canvas');
     canvas.className = `page ${side}`;
-    const layout = seed();
-    write(canvas, side, layout);
+    write(canvas, side, layout, facing);
     return { canvas, layout };
   }
 
@@ -120,26 +120,31 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
   let openings: Opening[] = [];
   let passing: Record<Side, HTMLCanvasElement[]> = { left: [], right: [] }; // glimpsed on the way to either end
   let wanted: (() => void) | null = null;
-  function* make(side: Side): Generator<void, Made> {
-    const { canvas, layout } = fresh(side);
+  function* make(side: Side, layout: number, facing?: string[]): Generator<void, Made> {
+    const { canvas } = fresh(side, layout, facing);
     yield;
     const s = spacing(canvas);
     const dust = grains(canvas, hues, s);
     yield;
     const other = document.createElement('canvas');
-    const letters = write(other, side, layout);
+    const letters = write(other, side, layout, facing);
     const across = Math.ceil(other.width / s);
     const written = new Uint8Array(across * Math.ceil(other.height / s));
     for (const [x, y, w, h] of letters)
       for (let j = Math.floor(y / s); j <= (y + h) / s; j++) written.fill(1, j * across + Math.floor(x / s), j * across + Math.ceil((x + w) / s));
     yield;
-    return { canvas, dust, leaf: { layout, other, letters, written, up: new Set(), gone: new Uint8Array(written.length), loose: 0 } };
+    return { canvas, dust, leaf: { layout, facing, other, letters, written, up: new Set(), gone: new Uint8Array(written.length), loose: 0 } };
   }
   function* work(): Generator<void, void> {
     for (;;) {
       if (openings.length < 3) {
-        const left = yield* make('left');
-        openings.push({ left, right: yield* make('right') });
+        // A plate is made first, so that the writing beside it can take its colours.
+        const [a, b] = [seed(), seed()];
+        const [one, two]: Side[] = pictured(a) ? ['left', 'right'] : ['right', 'left'];
+        const [p, q] = one === 'left' ? [a, b] : [b, a];
+        const made = { [one]: yield* make(one, p) } as Opening;
+        made[two] = yield* make(two, q, colours(p));
+        openings.push(made);
         continue;
       }
       const side = (['left', 'right'] as const).find((k) => passing[k].length < 6);
@@ -405,7 +410,7 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
           if (under[side] !== leaf) return;
           land();
           // Once all is still, it can say something else again next time.
-          if (!leaf.loose) write(leaf.other, side, leaf.layout);
+          if (!leaf.loose) write(leaf.other, side, leaf.layout, leaf.facing);
         },
       });
       end = 0;

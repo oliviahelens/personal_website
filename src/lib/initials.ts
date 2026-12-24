@@ -66,7 +66,7 @@ const along = ([a, b, c, d]: readonly Point[], t: number): Point => {
 // The parts of a letter, each a shape to fill, in a square of the given size.
 function shape(which: number, l: number, t: number, size: number) {
   const parts: Path2D[] = [];
-  const { strokes, hairs = [], dots = [], turned } = letters[Math.floor(which * letters.length)];
+  const { strokes, hairs = [], dots = [], turned } = letters[which];
   const ribbon = (curve: readonly Point[], from: number, full: number, to: number) => {
     const n = 28;
     const [one, two]: Point[][] = [[], []];
@@ -114,8 +114,7 @@ function tendril(pen: Pen, x: number, y: number, r: number, from: number, spin: 
 
 type Style = { letter: string | CanvasGradient; fine: string; second: string; ground?: string | CanvasGradient; edge?: string | CanvasGradient };
 // `down` is how far below the letter the longest tail may reach, `up` how far above.
-export function flourished(pen: Pen, l: number, t: number, box: number, down: number, up: number, style: Style, chance: Random) {
-  const which = chance();
+export function flourished(pen: Pen, l: number, t: number, box: number, down: number, up: number, style: Style, which: number, chance: Random) {
   const hair = Math.max(0.42, box / 130);
   const great = shape(which, l + box * 0.15, t + box * 0.13, box * 0.7);
   pen.save();
