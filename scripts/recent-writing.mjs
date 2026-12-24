@@ -11,12 +11,6 @@ const COUNT = 3;
 const DATA = new URL('../src/data/writing.json', import.meta.url);
 const COVERS = new URL('../public/writing/', import.meta.url);
 
-// Covers are cut square around whatever stands out most. Where that goes wrong,
-// this says how far from the left (0 to 1) to cut instead, by essay address.
-const CUT_FROM = {
-  'biosecurity-ai-and-the-culture-war': 0.11, // keeps both of Goya's fighters
-};
-
 const get = async (url) => {
   const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
@@ -47,19 +41,9 @@ try {
       if (!image) return post;
       try {
         // Named for the picture, so a changed cover gets a new address.
-        const name = `${image.split('/').at(-1).replace(/[^a-z0-9-].*$/i, '')}-square.webp`;
+        const name = `${image.split('/').at(-1).replace(/[^a-z0-9-].*$/i, '')}.webp`;
         const data = Buffer.from(await (await get(image)).arrayBuffer());
-        const picture = sharp(data);
-        const from = CUT_FROM[post.link.split('/').at(-1)];
-        if (from !== undefined) {
-          const { width, height } = await picture.metadata();
-          const side = Math.min(width, height);
-          picture.extract({ left: Math.min(Math.round(width * from), width - side), top: 0, width: side, height: side });
-        }
-        await picture
-          .resize(480, 480, { fit: 'cover', position: sharp.strategy.attention })
-          .webp({ quality: 80 })
-          .toFile(new URL(name, COVERS).pathname);
+        await sharp(data).resize(660, 440, { fit: 'cover' }).webp({ quality: 80 }).toFile(new URL(name, COVERS).pathname);
         return { ...post, cover: `/writing/${name}` };
       } catch (e) {
         console.warn(`[writing] no cover for "${post.title}": ${e.message}`);
