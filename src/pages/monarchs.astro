@@ -195,6 +195,8 @@ const payload = JSON.stringify({
   button[aria-pressed='true'] { color: var(--fg); border-color: var(--muted); }
   figure { margin: 3rem 0 1.5rem; text-align: center; }
   img { display: block; width: min(22rem, 78%); height: auto; margin: 0 auto 1.8rem; }
+  :global(:root[data-theme='dark']) img { filter: brightness(0.88); }
+  @media (prefers-color-scheme: dark) { :global(:root:not([data-theme='light'])) img { filter: brightness(0.88); } }
   figcaption { font-size: 0.9rem; line-height: 1.6; color: var(--muted); text-wrap: balance; }
   @media (max-width: 36.5rem) {
     .winter text { font-size: 33px; }
