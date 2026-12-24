@@ -257,8 +257,8 @@ import Base from '../layouts/Base.astro';
   const ctx = canvas.getContext('2d');
 
   // ---- palette from the site's CSS variables (light/dark aware) -------------
-  let fg = '#575336', bg = '#fffbec';
-  let fgRgb = [87, 83, 54], bgRgb = [255, 251, 236];
+  let fg = '#49482b', bg = '#faf2e2';
+  let fgRgb = [73, 72, 43], bgRgb = [250, 242, 226];
   function hexToRgb(h) {
     h = h.replace('#', '').trim();
     if (h.length === 3) h = h.split('').map((c) => c + c).join('');

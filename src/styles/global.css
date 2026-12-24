@@ -3,48 +3,40 @@
    values are written twice on purpose — once for "OS says dark and nothing
    overrides it", once for "the switch says dark" — because a custom property
    block cannot be shared across a media query boundary. */
-/* Palette. Light is sampled from the Substack, so the two properties read as
-   one site: a warm cream page with dark olive text rather than black on
-   near-white. Dark inverts that, though only the cream carries over exactly:
-   it becomes the text. The page is not the light mode's olive — that colour
-   sits at L* 35, a mid-tone, and as a full-bleed field it reads as khaki
-   rather than as a dark mode. It is instead that olive's hue (53 degrees,
-   against the browner 33 dark mode used to sit at) taken down to L* 11, which
-   keeps both themes in one family without pretending a text colour can be a
-   background.
+/* Palette. Sampled from Mucha's Summer on the home page, and shared with the
+   Substack so the two read as one site. One cream, from the rock beside his
+   signature, is the light theme's page and the dark theme's text. The olives
+   are his too: the light theme's text is the stems by the water, and the dark
+   theme's page is a deeper green from the linework at the lower left. They are
+   two olives rather than one because thin letters look darker than a full page:
+   the stem olive is too bright as a page, and the deep one reads as black in
+   small text.
 
-   --muted is the one value not taken from the blog. Its own secondary grey
-   (#878479) lands at 3.6:1 on the cream, under the 4.5:1 AA wants for the
-   small text this token carries here — the sidebar nav, book authors, artwork
-   captions and ratings. On the blog that grey sets bylines only. Both themes'
-   muted tones are instead solved to about 5:1 against their own background,
-   on the same hue.
-
-   The two accents and the warmer rule are sampled from Mucha's Summer on the
-   home page: --accent is the teal-sage between its water and leaves (link
-   underlines at rest), --poppy the flowers in her hair (a link under the
-   pointer, the current page, the theme knob). Each is set to about 5:1 or better against
-   its own background. */
+   --accent is the teal-sage between the water and leaves (link underlines at
+   rest), --poppy the flowers in her hair (a link under the pointer, the current
+   page, the theme knob). Those two and --muted, the small text of the sidebar
+   nav, book authors and captions, are each set to about 5:1 or better against
+   their own background; AA wants 4.5:1. */
 :root {
   --measure: 42rem;
   color-scheme: light;
-  --bg: #fffbec;
-  --fg: #575336;
-  --muted: #6e6b5a;
-  --rule: #ecdcb6;
-  --link: #575336;
-  --accent: #457365;
-  --poppy: #b8312e;
+  --bg: #faf2e2;
+  --fg: #49482b;
+  --muted: #696655;
+  --rule: #e6d2a8;
+  --link: #49482b;
+  --accent: #426e60;
+  --poppy: #b42f2c;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: #1f1d14;
-    --fg: #fffbec;
+    --bg: #191a0c;
+    --fg: #faf2e2;
     --muted: #948c71;
-    --rule: #3d3424;
-    --link: #fffbec;
+    --rule: #3a3b24;
+    --link: #faf2e2;
     --accent: #8fb3a8;
     --poppy: #e56461;
   }
@@ -52,11 +44,11 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #1f1d14;
-  --fg: #fffbec;
+  --bg: #191a0c;
+  --fg: #faf2e2;
   --muted: #948c71;
-  --rule: #3d3424;
-  --link: #fffbec;
+  --rule: #3a3b24;
+  --link: #faf2e2;
   --accent: #8fb3a8;
   --poppy: #e56461;
 }
