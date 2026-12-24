@@ -1,24 +1,23 @@
 ---
 import Base from '../layouts/Base.astro';
 
-// The rules in lib/flock.ts, set as mathematics.
+// The rules in lib/flock.ts as one equation of motion.
 const v = (name: string, sub: string) => `<msub><mpadded depth="0"><mi class="v">${name}</mi></mpadded><mi>${sub}</mi></msub>`;
+const hat = (name: string, sub: string) => `<msub><mover accent="true"><mi class="v">${name}</mi><mo stretchy="false">ˆ</mo></mover><mi>${sub}</mi></msub>`;
 const o = (sign: string) => `<mo stretchy="false">${sign}</mo>`;
-const gap = '<mspace width="0.18em"/>';
+const lead = (sign: string) => `<mo form="infix" lspace="0.22em" rspace="0.22em">${sign}</mo>`;
+const gap = '<mspace width="0.16em"/>';
 const n = (figure: string, rule = '') => `<mn${rule && ` data-live="${rule}"`}>${figure}</mn>`;
 const over = (a: string, b: string) => `<mfrac><mrow>${a}</mrow><mrow>${b}</mrow></mfrac>`;
-const sum = `<munder><mo largeop="true" movablelimits="false">∑</mo><mrow><mi>j</mi>${o('∈')}<msub><mi>N</mi><mi>i</mi></msub></mrow></munder>`;
+const seven = '<msub><mi>N</mi><mi>i</mi></msub>';
 const size = (inside: string) => `<mrow>${o('|')}${inside}${o('|')}</mrow>`;
-const from = v('x', 'i') + o('−') + v('x', 'j');
-const plus = '<mo form="infix" lspace="0.17em" rspace="0.17em">+</mo>';
-const all = (names: string) => [...names].map((name) => v(name, 'i')).join(plus);
-const rules = [
-  ['Closeness', v('c', 'i') + o('=') + n('5.0', 'close') + gap + over(n('1'), n('7')) + gap + sum + o('(') + v('x', 'j') + o('−') + v('x', 'i') + o(')')],
-  ['Elbow room', v('e', 'i') + o('=') + n('20') + sum + '<mi class="word">max</mi>' + `<mrow><mo>(</mo>${n('0')}<mo separator="true">,</mo>${n('1')}${o('−')}${over(size(from), n('2.4', 'room'))}<mo>)</mo></mrow>` + gap + over(from, size(from))],
-  ['Agreement', v('a', 'i') + o('=') + n('4.2', 'agree') + gap + `<mrow><mo>(</mo>${over(n('1'), n('7'))}${gap}${sum}${v('v', 'j')}${o('−')}${v('v', 'i')}<mo>)</mo></mrow>`],
-  ['Pace', v('p', 'i') + o('=') + n('2.4') + gap + o('(') + n('13') + o('−') + size(v('v', 'i')) + o(')') + gap + over(v('v', 'i'), size(v('v', 'i')))],
-  ['Turn', v('v', 'i') + o('←') + v('v', 'i') + o('+') + over(n('1'), n('60')) + gap + o('(') + all('ceap'), plus + all('hwfr') + o(')')], // in two parts, to break on a phone
-  ['Move', v('x', 'i') + o('←') + v('x', 'i') + o('+') + over(n('1'), n('60')) + gap + v('v', 'i')],
+// In parts, so that it can break on a phone.
+const motion = [
+  over('<mi>d</mi>' + v('v', 'i'), '<mi>d</mi><mi>t</mi>') + lead('='),
+  `<munder><mo largeop="true" movablelimits="false">∑</mo><mrow><mi>j</mi>${o('∈')}${seven}</mrow></munder><mrow><mo form="prefix">(</mo>${over(n('5.0', 'close'), n('7'))}${gap}${v('r', 'ij')}</mrow>`,
+  lead('−') + n('20') + gap + '<mi class="word">max</mi>' + `<mrow><mo>(</mo>${n('0')}<mo separator="true">,</mo>${n('1')}${lead('−')}${over(size(v('r', 'ij')), n('2.4', 'room'))}<mo>)</mo></mrow>` + gap + hat('r', 'ij'),
+  `<mrow>${lead('+')}${over(n('4.2', 'agree'), n('7'))}${gap}${o('(')}${v('v', 'j')}${lead('−')}${v('v', 'i')}${o(')')}<mo form="postfix">)</mo></mrow>`,
+  lead('+') + n('2.4') + gap + o('(') + n('13') + lead('−') + size(v('v', 'i')) + o(')') + gap + hat('v', 'i') + lead('+') + gap + v('f', 'i'),
 ];
 const math = (inside: string) => `<math><mrow>${inside}</mrow></math>`;
 ---
@@ -39,20 +38,11 @@ const math = (inside: string) => `<math><mrow>${inside}</mrow></math>`;
   </div>
 
   <div class="sums">
+    <div class="motion" set:html={motion.map(math).join('<wbr>')} />
     <p>
-      Bird <Fragment set:html={math('<mi>i</mi>')} /> is at <Fragment set:html={math(v('x', 'i'))} />, flying at <Fragment set:html={math(v('v', 'i'))} />, and <Fragment set:html={math('<msub><mi>N</mi><mi>i</mi></msub>')} /> are the seven birds nearest it.
+      where <Fragment set:html={math(v('r', 'ij') + lead('=') + v('x', 'j') + lead('−') + v('x', 'i'))} />, <Fragment set:html={math(seven)} /> is the seven birds nearest to <Fragment set:html={math('<mi>i</mi>')} />, and <Fragment set:html={math(gap + v('f', 'i'))} /> is the roost, wind, hawk and noise.
     </p>
-    <dl>
-      {rules.map(([name, ...sums]) => (
-        <div>
-          <dt>{name}</dt>
-          <dd set:html={sums.map(math).join('')} />
-        </div>
-      ))}
-    </dl>
-    <p>
-      The rest are the pull of home <Fragment set:html={math(v('h', 'i'))} />, the wind <Fragment set:html={math(v('w', 'i'))} />, the hawk <Fragment set:html={math(v('f', 'i'))} /> and chance <Fragment set:html={math(v('r', 'i'))} />. No bird turns harder than 42 m/s², unless the hawk is close.
-    </p>
+    <p>Seven neighbours after <a href="https://arxiv.org/abs/0709.1916">Ballerini et al.</a> (2008).</p>
   </div>
 </Base>
 
@@ -112,27 +102,21 @@ const math = (inside: string) => `<math><mrow>${inside}</mrow></math>`;
   }
   button:hover { color: var(--fg); border-color: var(--muted); }
   .sums { margin: 2.2rem 0 1.5rem; }
-  .sums p { margin: 0 0 0.9rem; }
-  dl { margin: 0 0 1.1rem; }
-  dl div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); align-items: center; padding: 0.55rem 0; border-top: 1px solid var(--rule); }
-  dl div:last-child { border-bottom: 1px solid var(--rule); }
-  dt { font-size: 0.88rem; color: var(--muted); }
-  dd { margin: 0; overflow-x: auto; overflow-y: hidden; }
+  .sums p { margin: 0 0 0.6rem; }
+  .motion { margin: 0 0 0.9rem; line-height: 3.6; }
   @font-face {
     font-family: 'STIX Signs';
     src: url('/fonts/stix-math-signs.woff2') format('woff2');
     font-display: swap;
   }
   .sums :global(math) { font-family: 'STIX Signs', 'EB Garamond', math; font-size: 1.06em; }
-  dd :global(math) { display: inline math; math-style: normal; }
+  .motion :global(math) { math-style: normal; }
   .sums :global(mi) { font-family: 'EB Garamond', serif; font-style: italic; text-transform: none; }
   .sums :global(mi.v) { font-weight: 650; }
   .sums :global(mi.word) { font-style: normal; padding-right: 0.15em; }
   .sums :global(mn) { font-family: 'EB Garamond', serif; font-variant-numeric: lining-nums tabular-nums; }
   .sums :global(mn[data-live]) { color: var(--accent); }
   @media (max-width: 48rem) {
-    dl div { grid-template-columns: 1fr; gap: 0.3rem; }
-    dd :global(math) { font-size: 0.98em; }
     label { width: 100%; justify-content: space-between; }
     input { width: 62%; }
     button { margin: 0; }
