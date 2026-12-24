@@ -25,7 +25,7 @@ import Base from '../layouts/Base.astro';
 
 <script>
   import { frame, part } from '../lib/molecule';
-  import { acids, peptide, type Peptide } from '../lib/peptide';
+  import { acids, peptide, plain, type Peptide } from '../lib/peptide';
 
   const $ = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!;
   const [box, word, molecule, answer, keys, next] = [$('acids'), $<HTMLInputElement>('word'), $('molecule'), $('answer'), $('keys'), $('next')];
@@ -134,9 +134,9 @@ import Base from '../layouts/Base.astro';
     const p = peptide(word.value);
     molecule.innerHTML = p.atoms.length ? svg(frame(p.atoms), chain(p), 'role="img" aria-label="The molecule"') : '';
     describe(p);
-    $('letters').innerHTML = [...word.value.toUpperCase()]
+    $('letters').innerHTML = plain(word.value)
       .filter((l) => /\p{L}/u.test(l))
-      .map((l) => `<li><b class="${l in acids ? hue(l) : 'none'}">${l}</b> ${acids[l]?.name ?? '—'}</li>`)
+      .map((l) => `<li><b class="${l in acids ? hue(l) : 'none'}">${l}</b> ${acids[l]?.name ?? 'no amino acid'}</li>`)
       .join('');
   }
   const show = () => (reading() ? read() : write());

@@ -64,8 +64,11 @@ const valence: Record<string, number> = { C: 4, N: 3, O: 2, S: 2, Se: 2 };
 const step = ([x, y]: Point, degrees: number): Point => [x + Math.cos((degrees * Math.PI) / 180), y + Math.sin((degrees * Math.PI) / 180)];
 const apart = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
+// Capitals, without their accents.
+export const plain = (word: string) => [...word.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase()];
+
 export function peptide(word: string): Peptide {
-  const letters = [...word.toUpperCase()].filter((l) => l in acids);
+  const letters = plain(word).filter((l) => l in acids);
   const atoms: Atom[] = [];
   const bonds: Bond[] = [];
   const add = (el: string, at: Point, of: number, side = false) => atoms.push({ el, h: 0, at, of, side }) - 1;

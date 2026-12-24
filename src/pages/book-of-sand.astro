@@ -414,7 +414,7 @@ const charts = sky.constellations.filter((c) => wanted.includes(c.id)).map((c) =
       } else arrive(side, canvas, layout, 1, side === 'left' ? 100 : 350);
     }
   }
-  document.fonts.ready.then(() => new ResizeObserver(open).observe(spread));
+  document.fonts.load('16px Fell', '0').catch(() => {}).then(() => new ResizeObserver(open).observe(spread));
   // The paper changes with the theme, and the inks with it.
   const redo = () => {
     wide = 0;
@@ -475,5 +475,10 @@ const charts = sky.constellations.filter((c) => wanted.includes(c.id)).map((c) =
   .leaf .page:last-child { transform: rotateY(180deg); }
 </style>
 <style>
+  /* The figures of a seventeenth-century Oxford type, for the page numbers. */
+  @font-face {
+    font-family: Fell;
+    src: url('/fonts/im-fell-figures.woff2') format('woff2');
+  }
   .credit { font-style: italic; }
 </style>

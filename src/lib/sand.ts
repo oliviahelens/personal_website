@@ -297,13 +297,13 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
   top.setTransform(dpr, 0, 0, dpr, 0, 0);
   const margin = wide * 0.11;
   const [base, power] = folio(chance);
-  const type = Math.max(11, wide * 0.042);
+  const type = Math.max(12, wide * 0.046);
   top.fillStyle = red;
-  top.font = `${type}px ${font}`;
+  top.font = `${type}px Fell, ${font}`;
   const long = top.measureText(base).width;
   const x = side === 'left' ? margin : wide - margin - long - (power ? type * 0.45 : 0);
   top.fillText(base, x, tall * 0.078);
-  top.font = `${type * 0.68}px ${font}`;
+  top.font = `${type * 0.68}px Fell, ${font}`;
   top.fillText(power, x + long + 1, tall * 0.078 - type * 0.38);
 
   const size = Math.max(5.4, wide / 46); // a letter's height

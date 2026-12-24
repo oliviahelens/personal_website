@@ -355,59 +355,6 @@ const snow: Plate = (top, chance, { ink, blue, paper }) => {
   }
 };
 
-// ---------- a peacock's feather
-const feather: Plate = (top, chance, { ink, green, gold, blue, red }) => {
-  const fine = top.lineWidth;
-  const sway = (chance() - 0.5) * 0.7;
-  const at = (t: number): Point => [sway * (t * t - 0.4), 1.22 - t * 1.72];
-  for (const side of [-1, 1])
-    for (let i = 0; i < 130; i++) {
-      const t = 0.1 + (0.98 * i) / 130;
-      const [x, y] = at(Math.min(t, 1));
-      const spread = 0.12 + 0.62 * Math.sin(Math.min(1, t * 1.05) * Math.PI * 0.62) ** 1.6;
-      const lift = 0.3 + 0.5 * t + 0.1 * Math.sin(i * 2.4);
-      const long = spread * (0.86 + chance() * 0.2);
-      top.strokeStyle = i % 5 === 0 ? gold : i % 7 === 0 ? ink : mix(green, i % 2 ? blue : gold, 0.2);
-      top.lineWidth = fine * (0.8 + t * 0.5);
-      top.beginPath();
-      top.moveTo(x, y);
-      top.quadraticCurveTo(x + side * long * 0.5, y - lift * 0.18, x + side * long, y - lift * long * 1.15);
-      top.stroke();
-    }
-  top.strokeStyle = ink;
-  for (let i = 0; i < 40; i++) {
-    top.lineWidth = fine * (3.4 - i * 0.06);
-    top.beginPath();
-    top.moveTo(...at(i / 40));
-    top.lineTo(...at((i + 1.2) / 40));
-    top.stroke();
-  }
-  const [ex, ey] = at(1);
-  for (const [r, paint, down] of [[0.34, mix(gold, green, 0.45), 0], [0.29, gold, 0.01], [0.235, mix(red, gold, 0.4), 0.02], [0.17, green, 0.035], [0.115, blue, 0.05]] as const) {
-    dot(top, ex, ey + down, r * 1.16, paint, 0.84, Math.PI / 2);
-    top.strokeStyle = ink;
-    top.lineWidth = fine * 0.7;
-    top.stroke();
-  }
-  const heart = new Path2D();
-  heart.moveTo(ex, ey + 0.13);
-  heart.bezierCurveTo(ex - 0.14, ey + 0.08, ex - 0.07, ey - 0.05, ex, ey + 0.02);
-  heart.bezierCurveTo(ex + 0.07, ey - 0.05, ex + 0.14, ey + 0.08, ex, ey + 0.13);
-  top.fillStyle = ink;
-  top.fill(heart);
-  // Barbs over the eye, so it is a feather and not a target.
-  top.globalAlpha = 0.35;
-  top.lineWidth = fine * 0.6;
-  for (let i = 0; i < 64; i++) {
-    const a = (i / 64) * TAU;
-    top.beginPath();
-    top.moveTo(ex + Math.cos(a) * 0.13, ey + 0.04 + Math.sin(a) * 0.15);
-    top.lineTo(ex + Math.cos(a) * 0.28, ey + Math.sin(a) * 0.38);
-    top.stroke();
-  }
-  top.globalAlpha = 1;
-};
-
 // ---------- circles in the gaps between circles, for ever
 const circles: Plate = (top, chance, { ink, red, gold, green, blue, paper }) => {
   type Circle = [k: number, x: number, y: number]; // curvature, and the middle times the curvature
@@ -536,6 +483,6 @@ const dragon: Plate = (top, chance, { ink, red, gold, green, blue }) => {
   }
 };
 
-export const natural: Plate[] = [fern, fern, single, single, single, cabinet, stars, stars, snow, feather, circles, island, island, dragon];
+export const natural: Plate[] = [fern, fern, single, single, single, cabinet, stars, stars, snow, circles, island, island, dragon];
 // These still read when they are small, among the words.
-export const small: Plate[] = [single, single, fern, snow, feather, stars];
+export const small: Plate[] = [single, single, fern, snow, stars];
