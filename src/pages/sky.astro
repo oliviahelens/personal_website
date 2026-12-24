@@ -43,6 +43,7 @@ const places = [
       <button type="button" id="tonight">Tonight</button>
       <label><input type="checkbox" id="names" checked /> Names</label>
     </div>
+    <p class="lost" role="status"></p>
   </div>
 </Base>
 
@@ -409,6 +410,7 @@ const places = [
   names.addEventListener('change', draw);
 
   // "Where you are" asks the browser, and the answer never leaves the page.
+  const lost = document.querySelector('.lost')!;
   let before = select.value;
   const go = (to: Place) => {
     const clock = toClock(time);
@@ -418,10 +420,18 @@ const places = [
     draw();
   };
   select.addEventListener('change', () => {
+    lost.textContent = '';
     if (select.value !== 'here') return go(JSON.parse(select.value));
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => go({ name: 'here', lat: coords.latitude, lon: coords.longitude, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
-      () => (select.value = before),
+      (error) => {
+        select.value = before;
+        lost.textContent =
+          error.code === error.PERMISSION_DENIED
+            ? 'Your browser is blocking location for this site. You can allow it in the site’s settings.'
+            : 'Your browser couldn’t find your location.';
+      },
+      { timeout: 10_000, maximumAge: 3_600_000 },
     );
   });
 
@@ -454,6 +464,9 @@ const places = [
   .picked, .when { margin: 0; text-align: center; }
   .picked { min-height: 1.6em; margin-top: 0.8rem; font-size: 1.25rem; font-weight: 600; }
   .when { color: var(--muted); font-size: 0.95rem; }
+
+  .lost { margin: 0.9rem 0 0; color: var(--muted); font-size: 0.9rem; text-align: center; }
+  .lost:empty { display: none; }
 
   .controls {
     display: flex;
