@@ -14,14 +14,19 @@ import Base from '../layouts/Base.astro';
       ))}
     </div>
     <p class="view">What you see</p>
-    <canvas id="eye" tabindex="0" role="img" aria-label="The land from inside, as the people there see it. The arrow keys walk you around."></canvas>
+    <canvas id="eye" role="img" aria-label="The land from inside, as the people there see it"></canvas>
     <p class="felt" aria-live="polite"></p>
     <div class="controls">
+      <span class="arrows">
+        {[['Left', '←'], ['Up', '↑'], ['Down', '↓'], ['Right', '→']].map(([way, arrow]) => (
+          <button type="button" data-key={`Arrow${way}`} aria-label={{ Left: 'Left', Up: 'Forward', Down: 'Back', Right: 'Right' }[way]}>{arrow}</button>
+        ))}
+      </span>
       <label id="over"><input type="checkbox" id="above" checked /> From above</label>
       <label><input type="checkbox" id="paint" /> Color</label>
       <button type="button" id="visit">A sphere visits</button>
     </div>
-    <canvas id="plan" tabindex="0" role="img" aria-label="The land from above, with you in red. The arrow keys walk you around."></canvas>
+    <canvas id="plan" role="img" aria-label="The land from above, with you in red"></canvas>
   </div>
 </Base>
 
@@ -73,7 +78,7 @@ import Base from '../layouts/Base.astro';
   // Flatlanders below a certain rank make introductions by feeling.
   let since = 0;
   const hands: Hands = {
-    goal: null, steer: null, keys: new Set(), calm: false,
+    keys: new Set(), calm: false,
     feel(who) {
       if (felt.textContent !== who) felt.textContent = who;
       since = 0;
@@ -101,40 +106,30 @@ import Base from '../layouts/Base.astro';
       now = lands[name];
       visit.textContent = now.visitor;
       felt.textContent = '';
-      hands.goal = hands.steer = null;
       show();
     }),
   );
   above.addEventListener('change', show);
   visit.addEventListener('click', () => now.land.visit());
 
-  // Press anywhere to go there: a spot on the plan, or a thing in the view.
-  const onPlan = (e: PointerEvent) => {
-    const r = plan.getBoundingClientRect();
-    hands.goal = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
-  };
-  const onEye = (e: PointerEvent) => {
-    const r = eye.getBoundingClientRect();
-    hands.steer = Math.max(-0.5, Math.min(0.5, (e.clientX - r.left) / r.width - 0.5));
-  };
-  const arrows = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
-  for (const [canvas, go] of [[plan, onPlan], [eye, onEye]] as const) {
-    canvas.addEventListener('pointerdown', (e) => {
-      canvas.setPointerCapture(e.pointerId);
-      hands.goal = hands.steer = null;
-      go(e);
-    });
-    canvas.addEventListener('pointermove', (e) => canvas.hasPointerCapture(e.pointerId) && go(e));
-    for (const end of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(end, () => (hands.steer = null));
-    canvas.addEventListener('keydown', (e) => {
-      if (!arrows.includes(e.key)) return;
-      e.preventDefault();
-      hands.goal = null;
-      hands.keys.add(e.key);
-    });
-    canvas.addEventListener('blur', () => hands.keys.clear());
-  }
+  // The arrow keys walk you around, and so do the arrows on the page.
+  const arrows = ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'];
+  addEventListener('keydown', (e) => {
+    if (!arrows.includes(e.key) || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    hands.keys.add(e.key);
+  });
   addEventListener('keyup', (e) => hands.keys.delete(e.key));
+  addEventListener('blur', () => hands.keys.clear());
+  document.querySelectorAll<HTMLButtonElement>('.arrows button').forEach((button) => {
+    const key = button.dataset.key!;
+    button.addEventListener('pointerdown', (e) => {
+      button.setPointerCapture(e.pointerId);
+      hands.keys.add(key);
+    });
+    for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) button.addEventListener(end, () => hands.keys.delete(key));
+    button.addEventListener('contextmenu', (e) => e.preventDefault()); // a long press is a long walk
+  });
 
   const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as RGB;
   function look(): Look {
@@ -186,15 +181,12 @@ import Base from '../layouts/Base.astro';
     width: 100%;
     border: 1px solid var(--rule);
     border-radius: 2px;
-    cursor: pointer;
-    touch-action: none;
   }
   .flat canvas[hidden] { display: none; }
   #eye { height: 5rem; }
   #plan { aspect-ratio: 100 / 62; }
   [data-land='Lineland'] #plan { aspect-ratio: 100 / 36; }
-  [data-land='Pointland'] #plan { aspect-ratio: 100 / 36; cursor: default; }
-  [data-land='Pointland'] #eye { cursor: default; }
+  [data-land='Pointland'] #plan { aspect-ratio: 100 / 36; }
   [data-land='Spaceland'] #eye { height: auto; aspect-ratio: 100 / 62; }
   [data-land='Spaceland'] #over, [data-land='Pointland'] .controls { display: none; }
   @media (max-width: 36rem) {
@@ -232,5 +224,21 @@ import Base from '../layouts/Base.astro';
     cursor: pointer;
   }
   .controls button:hover { border-color: var(--muted); color: var(--fg); }
+  .arrows { display: inline-flex; gap: 0.3rem; }
+  .controls .arrows button {
+    min-width: 2.1rem;
+    padding-inline: 0;
+    font-family: system-ui, sans-serif;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .controls .arrows button:active { background: var(--rule); color: var(--fg); }
+  [data-land='Lineland'] [data-key='ArrowUp'], [data-land='Lineland'] [data-key='ArrowDown'] { display: none; }
+  @media (max-width: 36rem), (pointer: coarse) {
+    .arrows { width: 100%; justify-content: center; gap: 0.6rem; }
+    .controls .arrows button { min-width: 3.4rem; min-height: 2.9rem; font-size: 1.2rem; }
+  }
   .controls input { accent-color: var(--fg); }
 </style>
