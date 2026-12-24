@@ -24,7 +24,8 @@
    home page: --accent is the teal-sage between its water and leaves (link
    underlines at rest), --poppy the flowers in her hair (a link under the
    pointer, the current page, the theme knob). Each is set to about 5:1 or better against
-   its own background. */
+   its own background. The dark theme's text is the lightest cream in the
+   painting, on her dress and in the sky. */
 :root {
   --measure: 42rem;
   color-scheme: light;
@@ -41,10 +42,10 @@
   :root:not([data-theme='light']) {
     color-scheme: dark;
     --bg: #1f1d14;
-    --fg: #fffbec;
+    --fg: #f8f0ce;
     --muted: #948c71;
     --rule: #3d3424;
-    --link: #fffbec;
+    --link: #f8f0ce;
     --accent: #8fb3a8;
     --poppy: #e56461;
   }
@@ -53,10 +54,10 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
   --bg: #1f1d14;
-  --fg: #fffbec;
+  --fg: #f8f0ce;
   --muted: #948c71;
   --rule: #3d3424;
-  --link: #fffbec;
+  --link: #f8f0ce;
   --accent: #8fb3a8;
   --poppy: #e56461;
 }
@@ -406,6 +407,31 @@ a:hover {
   border-radius: 2px;
   background: var(--rule);
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.2);
+}
+
+/* One artist's works: loose in the masonry, but on phones, where it is a single
+   column, a row to swipe through with the next work peeking in. --shape is a
+   work's width over its height. */
+.artist { display: contents; }
+@media (max-width: 36.5rem) {
+  .artist {
+    display: flex;
+    align-items: flex-end;
+    gap: 1rem;
+    margin: 0 -1.5rem 2rem;
+    padding: 0.5rem 1.5rem;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 1.5rem;
+    scrollbar-width: none;
+  }
+  .artist .artwork {
+    flex: none;
+    width: min(100vw - 5rem, 17rem * var(--shape, 1.5));
+    margin: 0;
+    scroll-snap-align: start;
+  }
+  .artist .artwork:only-child { width: min(100%, 26rem * var(--shape, 1.5)); }
 }
 
 /* Multi-panel sets (Mucha series, Cole cycles) shown as a small sub-grid. */
