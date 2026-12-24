@@ -1,0 +1,577 @@
+---
+import Base from '../layouts/Base.astro';
+import old from '../data/plates.json';
+import sky from '../data/sky.json';
+
+// Real constellations for the book's star charts, flattened about their middles
+// as they look from here, with the brighter stars around them.
+const wanted = 'Ori UMa UMi Cas Cyg Lyr Sco Leo Tau Gem Peg And Cru Aql Sgr Per Dra CMa Vir Del Cen Boo Aqr Psc'.split(' ');
+const rad = Math.PI / 180;
+const around = ([ra0, dec0]: number[]) => ([ra, dec]: number[]) => {
+  const [a, d, d0] = [(ra - ra0) * rad, dec * rad, dec0 * rad];
+  const k = 2 / (1 + Math.sin(d0) * Math.sin(d) + Math.cos(d0) * Math.cos(d) * Math.cos(a));
+  return [-k * Math.cos(d) * Math.sin(a), -k * (Math.cos(d0) * Math.sin(d) - Math.sin(d0) * Math.cos(d) * Math.cos(a))];
+};
+const all = Array.from({ length: sky.stars.length / 4 }, (_, i) => ({ at: [sky.stars[i * 4] / 100, sky.stars[i * 4 + 1] / 100], mag: sky.stars[i * 4 + 2] / 10 }));
+const charts = sky.constellations.filter((c) => wanted.includes(c.id)).map((c) => {
+  const put = around(c.at);
+  const corners = c.lines.flat();
+  const p = corners.map(put);
+  const [x0, x1, y0, y1] = [0, 1].flatMap((k) => [Math.min(...p.map((q) => q[k])), Math.max(...p.map((q) => q[k]))]);
+  const scale = Math.min(1.72 / (x1 - x0), 2 / (y1 - y0));
+  const place = (at: number[]) => {
+    const [x, y] = put(at);
+    return [(x - (x0 + x1) / 2) * scale, (y - (y0 + y1) / 2) * scale].map((v) => Math.round(v * 1000) / 1000);
+  };
+  const near = (at: number[]) => all.reduce((best, s) => {
+    const off = Math.hypot((((s.at[0] - at[0] + 540) % 360) - 180) * Math.cos(at[1] * rad), s.at[1] - at[1]);
+    return off < best.off ? { off, mag: s.mag } : best;
+  }, { off: 0.5, mag: 4.5 }).mag;
+  const bright = (mag: number) => Math.round(Math.max(0, Math.min(1, (5 - mag) / 5)) * 100) / 100;
+  const names = [...new Set(corners.map(String))];
+  const stars = names.map((n) => [...place(n.split(',').map(Number)), bright(near(n.split(',').map(Number)))]);
+  const others = all
+    .filter((s) => s.mag < 5.2)
+    .map((s) => [...place(s.at), bright(s.mag)])
+    .filter(([x, y]) => Math.abs(x) < 0.97 && Math.abs(y) < 1.2 && !stars.some(([u, v]) => Math.hypot(u - x, v - y) < 0.02))
+    .sort((a, b) => b[2] - a[2])
+    .slice(0, 34);
+  return { stars: [...stars, ...others], lines: c.lines.flatMap((l) => l.slice(1).map((q, i) => [names.indexOf(String(l[i])), names.indexOf(String(q))])) };
+});
+const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kind, names.map((n) => `/plates/${n}.webp`)]));
+---
+<Base
+  title="Book of Sand — Olivia H. Scharfman"
+  description="A book with no first page and no last, after Borges. No page can ever be found twice."
+>
+  <h1>Book of Sand</h1>
+
+  <div class="book" id="book" data-sky={JSON.stringify(charts)} data-old={JSON.stringify(files)}>
+    <button type="button" class="edge left" aria-label="Turn to the first page"></button>
+    <div class="spread">
+      <canvas class="page left" id="left"></canvas>
+      <canvas class="page right" id="right"></canvas>
+      <canvas id="air"></canvas>
+      <button type="button" class="turn left" aria-label="Turn back a page"></button>
+      <button type="button" class="turn right" aria-label="Turn the page"></button>
+    </div>
+    <button type="button" class="edge right" aria-label="Turn to the last page"></button>
+  </div>
+
+  <p class="credit">After “The Book of Sand” by Jorge Luis Borges. Plates by Maria Sibylla Merian, Dru Drury, Edward Lowe and Ernst Haeckel.</p>
+</Base>
+
+<script>
+  import type { Inks } from '../lib/natural';
+  import { arrived, clean, gather } from '../lib/pictures';
+  import { grains, page, tones, type Grain, type Spot } from '../lib/sand';
+
+  type Side = 'left' | 'right';
+  const book = document.querySelector<HTMLElement>('#book')!;
+  const spread = document.querySelector<HTMLElement>('.spread')!;
+  const air = document.querySelector<HTMLCanvasElement>('#air')!;
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const canvases = { left: document.querySelector<HTMLCanvasElement>('#left')!, right: document.querySelector<HTMLCanvasElement>('#right')! };
+  const sky = JSON.parse(book.dataset.sky!);
+  const seed = () => Math.floor(Math.random() * 2 ** 32);
+
+  // How far through the book it lies open, between 0 and 1 and never either, so
+  // there is always something before it and something after.
+  let place = 0.3 + Math.random() * 0.4;
+  function thick() {
+    book.style.setProperty('--before', String(place));
+    book.style.setProperty('--after', String(1 - place));
+  }
+
+  // Each page as it stands, and the same page saying something else, which is
+  // what is left when its writing is disturbed.
+  type Leaf = {
+    layout: number;
+    other: HTMLCanvasElement;
+    letters: Spot[];
+    up: Set<number>; // the letters in the air
+    written: Uint8Array; // which grains of the page belong to a letter, rather than a picture
+    gone: Uint8Array; // and which of the rest are in the air
+    loose: number; // how many gusts have yet to land here
+  };
+  const under: Partial<Record<Side, Leaf>> = {};
+  let inks: Inks;
+  let hues: number[][] = [];
+  function mixInks() {
+    const style = getComputedStyle(book);
+    const at = (name: string) => style.getPropertyValue(`--${name}`).trim();
+    inks = { ink: at('ink'), red: at('red'), gold: at('gold'), green: at('green'), blue: at('blue'), rose: at('rose'), paper: at('paper') };
+    hues = [...Object.values(inks).map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))), ...tones];
+  }
+  const write = (canvas: HTMLCanvasElement, side: Side, layout: number) =>
+    page(canvas, spread.clientWidth / 2, spread.clientHeight, side, inks, getComputedStyle(book).fontFamily, layout, seed(), sky);
+  function fresh(side: Side) {
+    const canvas = document.createElement('canvas');
+    canvas.className = `page ${side}`;
+    const layout = seed();
+    write(canvas, side, layout);
+    return { canvas, layout };
+  }
+
+  // Several openings are got ready while nothing is moving: what each page says,
+  // what it says when disturbed, and every grain of it. A turn waits for one.
+  type Made = { canvas: HTMLCanvasElement; dust: Grain[]; leaf: Leaf };
+  type Opening = Record<Side, Made>;
+  let openings: Opening[] = [];
+  let passing: Record<Side, HTMLCanvasElement[]> = { left: [], right: [] }; // glimpsed on the way to either end
+  let wanted: (() => void) | null = null;
+  function* make(side: Side): Generator<void, Made> {
+    const { canvas, layout } = fresh(side);
+    yield;
+    const s = spacing(canvas);
+    const dust = grains(canvas, hues, s);
+    yield;
+    const other = document.createElement('canvas');
+    const letters = write(other, side, layout);
+    const across = Math.ceil(other.width / s);
+    const written = new Uint8Array(across * Math.ceil(other.height / s));
+    for (const [x, y, w, h] of letters)
+      for (let j = Math.floor(y / s); j <= (y + h) / s; j++) written.fill(1, j * across + Math.floor(x / s), j * across + Math.ceil((x + w) / s));
+    yield;
+    return { canvas, dust, leaf: { layout, other, letters, written, up: new Set(), gone: new Uint8Array(written.length), loose: 0 } };
+  }
+  function* work(): Generator<void, void> {
+    for (;;) {
+      if (openings.length < 3) {
+        const left = yield* make('left');
+        openings.push({ left, right: yield* make('right') });
+        continue;
+      }
+      const side = (['left', 'right'] as const).find((k) => passing[k].length < 6);
+      if (side) {
+        const { canvas } = fresh(side);
+        yield;
+        const small = document.createElement('canvas');
+        small.className = canvas.className;
+        [small.width, small.height] = [canvas.width >> 1, canvas.height >> 1];
+        small.getContext('2d')!.drawImage(canvas, 0, 0, small.width, small.height);
+        passing[side].push(small);
+      }
+      yield;
+    }
+  }
+  let works = work();
+  let opened = false;
+  let due = 0;
+  const enough = () => openings.length >= 3 && passing.left.length + passing.right.length >= 12;
+  const soon = window.requestIdleCallback ? (f: () => void) => requestIdleCallback(f, { timeout: 200 }) : (f: () => void) => setTimeout(f, 24);
+  function busy() {
+    if (due) return;
+    due = 1;
+    soon(() => {
+      due = 0;
+      // Nothing may interrupt the sand, unless somebody is waiting.
+      if (blowing && !wanted && openings.length) return;
+      const did = !(wanted && opened) && clean();
+      if (!opened && arrived() >= 8) opened = true;
+      if (!did && opened && !enough()) works.next();
+      if (wanted && openings.length) {
+        const go = wanted;
+        wanted = null;
+        go();
+      }
+      if (did || (opened && !enough())) busy();
+    });
+  }
+  function copy(from: HTMLCanvasElement, to: HTMLCanvasElement) {
+    [to.width, to.height] = [from.width, from.height];
+    to.getContext('2d', { willReadFrequently: true })!.drawImage(from, 0, 0);
+  }
+  const wipe = (c: HTMLCanvasElement) => c.getContext('2d')!.clearRect(0, 0, c.width, c.height);
+
+  // Sand in the air. Every grain knows where it leaves, where it lands and when.
+  type Flight = { x: number; y: number; u: number; v: number; kx: number; ky: number; curl?: number; from: number; long: number; colour: number; until?: number };
+  type Gust = { flights: Flight[]; end: number; land: () => void; each?: (now: number) => void };
+  let gusts: Gust[] = [];
+  let blowing = false;
+  const dpr = (canvas = canvases.left) => canvas.width / (spread.clientWidth / 2 || 1);
+  const spacing = (canvas?: HTMLCanvasElement) => Math.max(1, Math.round(1.25 * dpr(canvas)));
+  function blow(now: number) {
+    const top = air.getContext('2d')!;
+    top.clearRect(0, 0, air.width, air.height);
+    const size = spacing() * 1.08;
+    const heaps: number[][] = hues.map(() => []);
+    for (const gust of gusts) {
+      gust.each?.(now);
+      for (const g of gust.flights) {
+        const t = (now - g.from) / g.long;
+        if (t < 0 || now > g.until!) continue;
+        const done = Math.min(1, t);
+        const e = done * done * (3 - 2 * done);
+        const lift = 4 * done * (1 - done);
+        const curl = (g.curl ?? 0) * Math.sin(done * Math.PI * 2) * (1 - done);
+        heaps[g.colour].push(g.x + (g.u - g.x) * e + g.kx * lift - g.ky * curl, g.y + (g.v - g.y) * e + g.ky * lift + g.kx * curl);
+      }
+    }
+    heaps.forEach((heap, c) => {
+      if (heap.length) top.fillStyle = `rgb(${hues[c].join(' ')})`;
+      for (let i = 0; i < heap.length; i += 2) top.fillRect(heap[i], heap[i + 1], size, size);
+    });
+    const landed = gusts.filter((g) => now >= g.end);
+    gusts = gusts.filter((g) => now < g.end);
+    landed.forEach((g) => g.land());
+    if ((blowing = gusts.length > 0)) requestAnimationFrame(blow);
+    else {
+      top.clearRect(0, 0, air.width, air.height);
+      busy();
+    }
+  }
+  function loose(gust: Gust) {
+    gusts.push(gust);
+    if (!blowing) requestAnimationFrame(blow);
+    blowing = true;
+  }
+
+  // New writing arrives on the wind, from the side the page turned from, and
+  // comes into focus strip by strip as the sand settles there.
+  const arriving = new Set<Side>();
+  function arrive(side: Side, { canvas, dust, leaf }: Made, wind: number, after: number) {
+    const now = performance.now() + after;
+    const shift = side === 'right' ? canvas.width : 0;
+    const k = dpr(canvas);
+    arriving.add(side);
+    const flights = dust.map(({ x, y, colour }): Flight => {
+      const along = wind > 0 ? x / canvas.width : 1 - x / canvas.width;
+      return {
+        x: shift + x - wind * (70 + Math.random() * 230) * k, y: y + (Math.random() - 0.7) * 150 * k, u: shift + x, v: y,
+        kx: 0, ky: (Math.random() - 0.6) * 50 * k, from: now + along * 420 + Math.random() * 260, long: 520 + Math.random() * 520, colour,
+        until: now + along * 420 + 1330,
+      };
+    });
+    const strips = 40;
+    const steps = 9;
+    const shown = new Uint8Array(strips);
+    const each = (time: number) => {
+      const onto = canvases[side];
+      if (time < now + 600) return;
+      if (onto.width !== canvas.width || onto.height !== canvas.height) [onto.width, onto.height] = [canvas.width, canvas.height];
+      const pen = onto.getContext('2d', { willReadFrequently: true })!;
+      for (let i = 0; i < strips; i++) {
+        const along = (wind > 0 ? i + 1 : strips - i) / strips;
+        const step = Math.min(steps, Math.floor(((time - now - along * 420 - 640) / 640) * steps));
+        if (step <= shown[i]) continue;
+        shown[i] = step;
+        const x = Math.round((i / strips) * canvas.width);
+        const w = Math.round(((i + 1) / strips) * canvas.width) - x;
+        pen.clearRect(x, 0, w, canvas.height);
+        pen.globalAlpha = step / steps;
+        pen.drawImage(canvas, x, 0, w, canvas.height, x, 0, w, canvas.height);
+      }
+      pen.globalAlpha = 1;
+    };
+    loose({
+      flights, each, end: now + 1760,
+      land() {
+        arriving.delete(side);
+        lay(side, { canvas, dust, leaf });
+      },
+    });
+  }
+  function lay(side: Side, { canvas, leaf }: Made) {
+    copy(canvas, canvases[side]);
+    under[side] = leaf;
+  }
+
+  // Turning toward the right lifts the right-hand page: its back is the new left
+  // page, and a new right page lies under it. Toward the left is the mirror.
+  let turning: { leaf: Animation; done: () => void }[] = [];
+  function rest() {
+    for (const { leaf, done } of turning.splice(0)) {
+      leaf.onfinish = null;
+      done();
+    }
+    const all = gusts;
+    gusts = [];
+    all.forEach((g) => g.land());
+  }
+  function turn(to: Side, leaves = 1) {
+    if (!openings.length) {
+      wanted = () => turn(to, leaves);
+      busy();
+      return;
+    }
+    rest();
+    const step = Math.random() * 0.02;
+    if (leaves === 1) place = to === 'right' ? place + (1 - place) * step : place * (1 - step);
+    // However near the cover you open it, pages come between.
+    else place = to === 'right' ? 1 - (1 - place) * 0.08 : place * 0.08;
+    thick();
+    const other = to === 'right' ? 'left' : 'right';
+    const next = openings.shift()!;
+    busy();
+    if (still.matches) {
+      for (const side of ['left', 'right'] as const) lay(side, next[side]);
+      return;
+    }
+    let front = document.createElement('canvas');
+    front.className = `page ${to}`;
+    copy(canvases[to], front);
+    wipe(canvases[to]);
+    const wind = to === 'right' ? -1 : 1;
+    for (let i = 0; i < leaves; i++) {
+      const leaf = document.createElement('div');
+      leaf.className = `leaf ${to}`;
+      const final = i === leaves - 1;
+      const back = final ? document.createElement('canvas') : (passing[other].shift() ?? fresh(other).canvas); // the last one's writing is still in the air
+      back.className = `page ${other}`;
+      leaf.append(front, back);
+      if (!final) front = passing[to].shift() ?? fresh(to).canvas;
+      leaf.style.zIndex = String(leaves - i);
+      spread.append(leaf);
+      const turned = leaf.animate(
+        [{ transform: 'rotateY(0deg)' }, { transform: `rotateY(${to === 'right' ? -180 : 180}deg)` }],
+        { duration: leaves === 1 ? 750 : 480, delay: i * 85, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'both' },
+      );
+      // Past the middle, the last to turn lies on top.
+      const rise = setTimeout(() => (leaf.style.zIndex = String(leaves + i)), i * 85 + (leaves === 1 ? 375 : 240));
+      const done = () => {
+        clearTimeout(rise);
+        if (final) wipe(canvases[other]);
+        else copy(back, canvases[other]);
+        leaf.remove();
+      };
+      turned.onfinish = done;
+      turning.push({ leaf: turned, done });
+    }
+    const lead = (leaves - 1) * 85;
+    arrive(to, next[to], wind, lead + 120);
+    arrive(other, next[other], wind, lead + 480);
+  }
+
+  // Brush a page and its writing runs like sand, and settles as other words. It
+  // lifts letter by letter, and pictures grain by grain, less and less toward an
+  // uneven edge, so what goes up is a cloud.
+  let last = [0, 0];
+  function brush(e: PointerEvent) {
+    const r = spread.getBoundingClientRect();
+    const [px, py] = [e.clientX - r.left, e.clientY - r.top];
+    const [dx, dy] = [px - last[0], py - last[1]];
+    const from = last;
+    last = [px, py];
+    const pace = Math.hypot(dx, dy);
+    if (still.matches || pace < 2 || pace > 160) return;
+    const side: Side = px < r.width / 2 ? 'left' : 'right';
+    if (arriving.has(side) || turning.some((t) => t.leaf.playState === 'running')) return;
+    const steps = Math.ceil(pace / 14);
+    for (let i = 1; i <= steps; i++) puff(side, from[0] + (dx * i) / steps - (side === 'right' ? r.width / 2 : 0), from[1] + (dy * i) / steps, dx, dy);
+  }
+  function puff(side: Side, px: number, py: number, dx: number, dy: number) {
+    const leaf = under[side];
+    if (!leaf) return;
+    const canvas = canvases[side];
+    const top = canvas.getContext('2d')!;
+    const k = dpr();
+    const s = spacing();
+    const shift = side === 'right' ? canvas.width : 0;
+    const now = performance.now();
+    const [x, y] = [px * k, py * k];
+    const reach = Math.min(40 * k, canvas.width / 6);
+    const [p1, p2] = [Math.random() * 7, Math.random() * 7];
+    const odds = (u: number, v: number) => {
+      const a = Math.atan2(v - y, u - x);
+      const off = Math.hypot(u - x, v - y) / (reach * (1 + 0.24 * Math.sin(3 * a + p1) + 0.14 * Math.sin(5 * a + p2)));
+      return off >= 1 ? 0 : (1 - off * off) ** 1.6;
+    };
+    const [pushX, pushY] = [dx, dy].map((d) => Math.max(-26, Math.min(26, d)) * k);
+    let end = 0;
+    const fly = (from: Grain | undefined, to: Grain | undefined, colour: number): Flight => {
+      const way = Math.random() * 2 * Math.PI;
+      const far = (Math.random() + Math.random()) * 17 * k;
+      const push = Math.random() * 1.1;
+      const [a, b] = [from ?? to!, to ?? from!];
+      const start = now + Math.random() * 130;
+      const long = 800 + (Math.random() + Math.random()) * 750;
+      end = Math.max(end, start + long);
+      return {
+        x: shift + a.x, y: a.y, u: shift + b.x, v: b.y, colour, from: start, long,
+        kx: pushX * push + Math.cos(way) * far, ky: pushY * push + Math.sin(way) * far - 4 * k, curl: (Math.random() - 0.5) * 1.6,
+      };
+    };
+    const launch = (flights: Flight[], land: () => void) => {
+      if (!flights.length) return;
+      leaf.loose++;
+      loose({
+        flights, end,
+        land() {
+          leaf.loose--;
+          if (under[side] !== leaf) return;
+          land();
+          // Once all is still, it can say something else again next time.
+          if (!leaf.loose) write(leaf.other, side, leaf.layout);
+        },
+      });
+      end = 0;
+    };
+
+    leaf.letters.forEach((spot, n) => {
+      const [l, t, w, h] = spot;
+      if (Math.abs(l - x) > reach * 1.5 || Math.abs(t - y) > reach * 1.7 || leaf.up.has(n) || Math.random() > odds(l + w / 2, t + h * 0.45) * 0.6) return;
+      const area = [Math.round(l), Math.round(t), Math.round(l + w) - Math.round(l), Math.round(t + h) - Math.round(t)] as Spot;
+      const [was, will] = [grains(canvas, hues, s, area), grains(leaf.other, hues, s, area)];
+      if (!was.length || !will.length) return;
+      leaf.up.add(n);
+      top.clearRect(...area);
+      launch(Array.from({ length: Math.max(was.length, will.length) }, (_, i) => fly(was[i % was.length], will[i % will.length], will[i % will.length].colour)), () => {
+        leaf.up.delete(n);
+        top.clearRect(...area);
+        top.drawImage(leaf.other, ...area, ...area);
+      });
+    });
+
+    const across = Math.ceil(canvas.width / s);
+    const lift = reach * 1.4;
+    const [x0, y0] = [x, y].map((c) => Math.max(0, Math.floor((c - lift) / s) * s));
+    const area: Spot = [x0, y0, Math.min(canvas.width, x + lift) - x0, Math.min(canvas.height, y + lift) - y0];
+    const taken = grains(canvas, hues, s, area).filter((g) => {
+      const cell = (g.y / s) * across + g.x / s;
+      if (leaf.written[cell] || leaf.gone[cell] || Math.random() > odds(g.x, g.y) * 0.4) return false;
+      leaf.gone[cell] = 1;
+      top.clearRect(g.x, g.y, s, s);
+      return true;
+    });
+    launch(taken.map((g) => fly(g, g, g.colour)), () => {
+      for (const g of taken) {
+        leaf.gone[(g.y / s) * across + g.x / s] = 0;
+        top.clearRect(g.x, g.y, s, s);
+        top.drawImage(leaf.other, g.x, g.y, s, s, g.x, g.y, s, s);
+      }
+    });
+  }
+  // Tap to turn, drag to brush; with a mouse, just passing over is enough.
+  let pressed: [number, number] | null = null;
+  spread.addEventListener('pointerdown', (e) => {
+    const r = spread.getBoundingClientRect();
+    last = [e.clientX - r.left, e.clientY - r.top];
+    pressed = [e.clientX, e.clientY];
+  });
+  spread.addEventListener('pointermove', brush);
+  for (const side of ['left', 'right'] as const) {
+    document.querySelector(`.turn.${side}`)!.addEventListener('click', (e) => {
+      const { clientX, clientY, detail } = e as MouseEvent;
+      if (detail && pressed && Math.hypot(clientX - pressed[0], clientY - pressed[1]) > 8) return;
+      turn(side);
+    });
+    document.querySelector(`.edge.${side}`)!.addEventListener('click', () => turn(side, 7));
+  }
+  addEventListener('keydown', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'ArrowLeft') turn('left');
+    else if (e.key === 'ArrowRight') turn('right');
+    else if (e.key === 'Home' || e.key === 'End') turn(e.key === 'Home' ? 'left' : 'right', 7);
+    else return;
+    e.preventDefault();
+  });
+
+  // Paper is never quite one colour.
+  const grit = document.createElement('canvas');
+  grit.width = grit.height = 256;
+  const g = grit.getContext('2d')!;
+  for (let i = 0; i < 1500; i++) {
+    g.fillStyle = `rgb(110 80 30 / ${Math.random() * 0.07})`;
+    g.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 7, 0.6 + Math.random());
+  }
+  book.style.setProperty('--grit', `url(${grit.toDataURL()})`);
+
+  thick();
+  let wide = 0;
+  function open() {
+    if (spread.clientWidth === wide) return;
+    wide = spread.clientWidth;
+    rest();
+    mixInks();
+    openings = [];
+    passing = { left: [], right: [] };
+    works = work();
+    wanted = () => {
+      const { left, right } = openings.shift()!;
+      [air.width, air.height] = [left.canvas.width * 2, left.canvas.height];
+      for (const [side, made] of [['left', left], ['right', right]] as const) {
+        [canvases[side].width, canvases[side].height] = [made.canvas.width, made.canvas.height];
+        if (still.matches) lay(side, made);
+        else arrive(side, made, 1, side === 'left' ? 100 : 350);
+      }
+    };
+    busy();
+  }
+  // It opens once the first pictures are in, or soon after if they are slow.
+  const begin = () => {
+    if (opened) return;
+    opened = true;
+    busy();
+  };
+  gather(JSON.parse(book.dataset.old!), 12, busy);
+  setTimeout(begin, 1800);
+  document.fonts.load('16px Fell', '0').catch(() => {}).then(() => new ResizeObserver(open).observe(spread));
+  // The paper changes with the theme, and the inks with it.
+  const redo = () => {
+    wide = 0;
+    open();
+  };
+  new MutationObserver(redo).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redo);
+</script>
+
+<style is:global>
+  .book {
+    --paper: #fbf1da;
+    --ink: #3b3a22;
+    --red: #c5352a;
+    --gold: #c98d3e;
+    --green: #5e7354;
+    --blue: #7ba3a5;
+    --rose: #b98772;
+    --cloth: #3f5a4c;
+    --line: #d3bd8c;
+    position: relative;
+    display: flex;
+    margin: 1.75rem 0 1.25rem;
+    padding: 0.75rem 0.7rem;
+    border-radius: 5px;
+    background: linear-gradient(90deg, transparent 47%, rgb(0 0 0 / 0.3) 50%, transparent 53%), var(--cloth);
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25), inset 0 0 0 4px var(--cloth), inset 0 0 0 5px #c79a45, 0 0.7rem 1.6rem -0.6rem rgb(40 30 0 / 0.45);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  :root[data-theme='dark'] .book { --paper: #e8d8b4; --ink: #2b2a17; --red: #a9302a; --gold: #a8702a; --green: #52664a; --blue: #5f878a; --rose: #a06f5e; --cloth: #35493d; --line: #b8a270; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) .book { --paper: #e8d8b4; --ink: #2b2a17; --red: #a9302a; --gold: #a8702a; --green: #52664a; --blue: #5f878a; --rose: #a06f5e; --cloth: #35493d; --line: #b8a270; }
+  }
+  .book button { padding: 0; border: 0; border-radius: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .book button:focus-visible { outline: 2px solid var(--poppy); outline-offset: 1px; }
+  /* The pages before and after, seen from the side: never fewer than a few. */
+  .book .edge {
+    flex: none;
+    width: calc(0.45rem + var(--much) * 1.1rem);
+    background: repeating-linear-gradient(90deg, var(--paper) 0 1.5px, var(--line) 1.5px 2.5px);
+    transition: width 0.5s;
+  }
+  .book .edge.left { --much: var(--before); }
+  .book .edge.right { --much: var(--after); }
+  .spread { position: relative; flex: 1; aspect-ratio: 1.42; perspective: 1800px; background: var(--line); }
+  .spread .page { position: absolute; top: 0; width: 50%; height: 100%; background-color: var(--paper); }
+  .leaf .page:first-child { box-shadow: 0 0 1.2rem rgb(60 40 0 / 0.18); }
+  #air { position: absolute; z-index: 30; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .spread .page.left { left: 0; background-image: linear-gradient(90deg, rgb(120 80 20 / 0.12), transparent 12% 72%, rgb(70 50 20 / 0.26)), var(--grit); }
+  .spread .page.right { right: 0; background-image: linear-gradient(270deg, rgb(120 80 20 / 0.12), transparent 12% 72%, rgb(70 50 20 / 0.26)), var(--grit); }
+  .spread .turn { position: absolute; z-index: 40; top: 0; width: 50%; height: 100%; background: transparent; touch-action: pan-y; }
+  .spread .turn.left { left: 0; }
+  .spread .turn.right { right: 0; }
+  .leaf { position: absolute; top: 0; width: 50%; height: 100%; transform-style: preserve-3d; }
+  .leaf.right { left: 50%; transform-origin: left; }
+  .leaf.left { left: 0; transform-origin: right; }
+  .leaf .page { left: 0; right: 0; width: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .leaf .page:last-child { transform: rotateY(180deg); }
+</style>
+<style>
+  /* The figures of a seventeenth-century Oxford type, for the page numbers. */
+  @font-face {
+    font-family: Fell;
+    src: url('/fonts/im-fell-figures.woff2') format('woff2');
+  }
+  .credit { font-style: italic; }
+</style>
