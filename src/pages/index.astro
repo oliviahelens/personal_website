@@ -10,7 +10,11 @@ const posts = await recentPosts(3);
   title="Olivia H. Scharfman"
   description="Olivia H. Scharfman — Biotechnology Fellow at the Institute for Progress, working on biosecurity and biotechnology policy."
 >
-  <h1>Olivia H. Scharfman</h1>
+  <div class="name">
+    <h1>Olivia H. Scharfman</h1>
+    <!-- Phones only, where the sidebar's portrait is hidden. -->
+    <img class="face" src="/olivia.jpg" alt="" width="400" height="400" loading="lazy" />
+  </div>
 
   <p>I am a Biotechnology Fellow at the <a href="https://ifp.org/">Institute
   for Progress</a>, where I work on biosecurity and biotechnology policy. I
@@ -69,6 +73,25 @@ const posts = await recentPosts(3);
 </Base>
 
 <style>
+  .face { display: none; }
+  @media (max-width: 48rem) {
+    .name {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .name h1 { margin: 0; }
+    .face {
+      display: block;
+      flex: none;
+      width: 5.25rem;
+      height: 5.25rem;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+  }
   /* Its own section after the bio, clear of the painting. */
   .recent {
     clear: both;
