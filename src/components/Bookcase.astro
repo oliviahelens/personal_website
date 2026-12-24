@@ -149,6 +149,41 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
       dialog.showModal();
     }),
   );
+  // Tip the end of each row against its neighbour, as far as the gap allows,
+  // the way books slump when a shelf isn't full.
+  const lean = (shelf: HTMLElement) => {
+    const items = [...shelf.querySelectorAll<HTMLElement>('li')];
+    items.forEach((li) => (li.style.transform = ''));
+    const rows = new Map<number, HTMLElement[]>();
+    for (const li of items) rows.set(li.offsetTop, [...(rows.get(li.offsetTop) ?? []), li]);
+    const style = getComputedStyle(shelf);
+    const right = shelf.offsetLeft + shelf.clientWidth - parseFloat(style.paddingRight);
+    const height = (li: HTMLElement) => li.querySelector<HTMLElement>('a')!.offsetHeight;
+
+    [...rows.values()].forEach((row, r) => {
+      const last = row.at(-1)!;
+      const gap = right - (last.offsetLeft + last.offsetWidth);
+      // Roomy shelves let two books go; some full ones stay upright.
+      const count = gap > 90 ? 2 : 1;
+      if (row.length < count + 2 || (gap < 90 && r % 3 === 2)) return;
+      const [first, second] = row.slice(-count);
+      const post = height(row.at(-count - 1)!);
+      for (let deg = count === 2 ? 10 : 9; deg >= 2; deg -= 0.5) {
+        const a = (deg * Math.PI) / 180;
+        // Either its top corner touches the neighbour's side, or its side
+        // rests on the neighbour's top corner.
+        const shift = Math.min(height(first) * Math.sin(a), post * Math.tan(a));
+        const next = shift + first.offsetWidth * (1 / Math.cos(a) - 1);
+        if ((second ? next : shift) > gap) continue;
+        first.style.transform = `translateX(${shift}px) rotate(${-deg}deg)`;
+        if (second) second.style.transform = `translateX(${next}px) rotate(${-deg}deg)`;
+        break;
+      }
+    });
+  };
+  const resized = new ResizeObserver((entries) => entries.forEach((e) => lean(e.target as HTMLElement)));
+  document.querySelectorAll<HTMLElement>('.case').forEach((shelf) => resized.observe(shelf));
+
   // Only fold long shelves once the script is here to unfold them.
   document.querySelectorAll<HTMLButtonElement>('.show-all').forEach((button) => {
     const shelf = button.previousElementSibling!;
@@ -235,15 +270,17 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
     :global(:root:not([data-theme='light'])) .bookcase { --wood: #56453a; --wood-dark: #33271f; --sky: #22312f; --dusk: #40331f; }
   }
 
-  /* Books stretch a touch so each shelf is full; the last one is left loose. */
+  /* Books keep their own thickness, so shelves end in uneven gaps. The script
+     tips the end books into them. */
   .case li {
-    flex: 1 0 var(--w);
+    flex: none;
+    width: var(--w);
+    transform-origin: 0 calc(100% - var(--board));
     height: var(--row);
     padding: 0.9rem 0 var(--board);
     display: flex;
     align-items: flex-end;
   }
-  .case::after { content: ''; flex: 1000 0 0; }
 
   .spine {
     width: 100%;
