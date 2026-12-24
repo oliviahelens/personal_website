@@ -100,7 +100,7 @@ body {
   align-items: flex-start;
   gap: 3.25rem;
   max-width: 58rem;
-  margin: 5rem auto 7rem;
+  margin: 5rem auto 0;
   padding: 0 1.5rem;
 }
 
@@ -176,6 +176,9 @@ body {
 }
 
 main {
+  /* The space under the page is held here, not on .layout, so the sidebar can
+     reach the bottom of the window. */
+  padding-bottom: 7rem;
   flex: 1 1 0;
   min-width: 0;
   max-width: var(--measure);
