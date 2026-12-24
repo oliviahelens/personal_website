@@ -13,9 +13,9 @@ const profile = 'https://open.spotify.com/user/12149517676?si=21244704ac1346a8';
 
   <p>Pick a cover to listen here, or find me on <a href={profile}>Spotify</a>.</p>
 
-  <MusicGrid title="Albums" items={albums} kind="album" />
-  <MusicGrid title="Compositions" items={compositions} kind="track" />
-  <MusicGrid title="Musicians & Bands" items={musicians} kind="artist" />
+  <MusicGrid title="Albums" items={albums} />
+  <MusicGrid title="Compositions" items={compositions} />
+  <MusicGrid title="Musicians & Bands" items={musicians} people />
 
   <!-- Empty until something is picked, so Spotify loads nothing before then. -->
   <div class="music-player" role="region" aria-label="Music player" hidden>
