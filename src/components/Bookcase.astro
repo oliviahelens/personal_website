@@ -3,7 +3,7 @@
 // script below turns a click into pulling the book out to show its cover.
 import type { Shelf } from '../lib/goodreads';
 import { QUOTES } from '../data/quotes';
-import { PLAYED, SPINE_COLOURS, SPINE_TITLES } from '../data/shelves';
+import { PAGES, PLAYED, SPINE_COLOURS, SPINE_TITLES } from '../data/shelves';
 
 interface Props {
   shelves: Shelf[];
@@ -122,6 +122,8 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
               data-author={book.author}
               data-played={played}
               data-quotes={quotes && JSON.stringify(quotes)}
+              data-page={PAGES[book.title]?.[0]}
+              data-page-label={PAGES[book.title]?.[1]}
               data-cover={book.cover || undefined}
               data-stars={book.rating > 0 ? stars(book.rating) : undefined}
             ><span>{short}</span></a>
@@ -144,7 +146,8 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
       <p class="stars"></p>
       <p class="part"></p>
       <div class="quotes"></div>
-      <p><a>See it on Goodreads</a></p>
+      <p class="page"><a></a></p>
+      <p class="goodreads"><a>See it on Goodreads</a></p>
       <form method="dialog"><button>Put it back</button></form>
     </div>
   </dialog>
@@ -191,7 +194,7 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
       // Leave open-in-new-tab clicks alone.
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
-      const { title, author, cover, stars, played } = spine.dataset;
+      const { title, author, cover, stars, played, page, pageLabel } = spine.dataset;
       const img = part<HTMLImageElement>('img');
       img.hidden = !cover;
       if (cover) img.src = cover;
@@ -206,7 +209,11 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
       rating.textContent = stars ?? '';
       rating.hidden = !stars;
       if (stars) rating.setAttribute('aria-label', `${stars.split('★').length - 1} out of 5 stars`);
-      part<HTMLAnchorElement>('a').href = spine.href;
+      part('.page').hidden = !page;
+      const visit = part<HTMLAnchorElement>('.page a');
+      visit.href = page ?? '';
+      visit.textContent = pageLabel ?? '';
+      part<HTMLAnchorElement>('.goodreads a').href = spine.href;
       dialog.showModal();
     }),
   );

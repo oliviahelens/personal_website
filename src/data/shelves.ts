@@ -216,6 +216,13 @@ export const MORE_STORIES: Extra[] = [
   ["Ender's Game (short story)", 'Orson Scott Card'],
 ];
 
+// Books with a page of their own in the Playground, linked from the card when
+// the book is pulled out. Keyed by full title.
+export const PAGES: Record<string, [href: string, label: string]> = {
+  'Flatland: A Romance of Many Dimensions': ['/flatland', 'Walk around Flatland'],
+  'The Book of Sand': ['/book-of-sand', 'Open the Book of Sand'],
+};
+
 // Different titles for spines that can't hold the full one, or could be taken
 // for another book. The full title still shows when the book is pulled out.
 // Keyed by full title.
