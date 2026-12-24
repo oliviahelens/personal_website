@@ -2,16 +2,17 @@
 import Base from '../layouts/Base.astro';
 
 // Every place comes with its time zone, so the clock reads as it does there.
-const places = [
+const lived = [
   { name: 'New York', lat: 40.7, lon: -74, zone: 'America/New_York' },
+  { name: 'Washington, DC', lat: 38.9, lon: -77, zone: 'America/New_York' },
+  { name: 'New Orleans', lat: 30, lon: -90.1, zone: 'America/Chicago' },
+  { name: 'Austin', lat: 30.3, lon: -97.7, zone: 'America/Chicago' },
+  { name: 'Santa Monica', lat: 34, lon: -118.5, zone: 'America/Los_Angeles' },
   { name: 'San Francisco', lat: 37.8, lon: -122.4, zone: 'America/Los_Angeles' },
-  { name: 'Reykjavík', lat: 64.1, lon: -21.9, zone: 'Atlantic/Reykjavik' },
-  { name: 'London', lat: 51.5, lon: -0.1, zone: 'Europe/London' },
-  { name: 'Kigali', lat: -1.9, lon: 30.1, zone: 'Africa/Kigali' },
-  { name: 'Singapore', lat: 1.4, lon: 103.8, zone: 'Asia/Singapore' },
-  { name: 'Auckland', lat: -36.8, lon: 174.8, zone: 'Pacific/Auckland' },
-  { name: 'The North Pole', lat: 90, lon: 0, zone: 'UTC' },
+  { name: 'Prague', lat: 50.1, lon: 14.4, zone: 'Europe/Prague' },
 ];
+// One from the south, for the stars that never rise over the others.
+const south = { name: 'Auckland', lat: -36.8, lon: 174.8, zone: 'Pacific/Auckland' };
 ---
 <Base
   title="Planisphere — Olivia H. Scharfman"
@@ -26,8 +27,13 @@ const places = [
     <div class="controls">
       <label>From
         <select id="place">
-          {places.map((p) => <option value={JSON.stringify(p)}>{p.name}</option>)}
-          <option value="here">Where I am</option>
+          <optgroup label="Places I’ve lived">
+            {lived.map((p) => <option value={JSON.stringify(p)}>{p.name}</option>)}
+          </optgroup>
+          <optgroup label="Elsewhere">
+            <option value={JSON.stringify(south)}>{south.name}</option>
+            <option value="here">Where you are</option>
+          </optgroup>
         </select>
       </label>
       <label>On
@@ -405,7 +411,7 @@ const places = [
   });
   names.addEventListener('change', draw);
 
-  // "Where I am" asks the browser, and the answer never leaves the page.
+  // "Where you are" asks the browser, and the answer never leaves the page.
   let before = select.value;
   const go = (to: Place) => {
     const clock = toClock(time);
