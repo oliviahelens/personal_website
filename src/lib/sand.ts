@@ -230,6 +230,9 @@ function keep(key: string, w: number, h: number, draw: (pen: CanvasRenderingCont
   return made;
 }
 
+// How finely to draw a page: small ones can be as sharp as any screen.
+export const fine = (wide: number) => (wide < 230 ? 3 : 2);
+
 // Whether a page is a plate, rather than writing.
 export const pictured = (layout: number) => seeded(layout)() < 0.46;
 
@@ -237,7 +240,7 @@ export const pictured = (layout: number) => seeded(layout)() < 0.46;
 // which letters it is in, so the same page can be made to say something else.
 // Gives back where each letter stands.
 export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side: 'left' | 'right', inks: Inks, font: string, layout: number, letters: number, sky: Sky, facing?: string[]): Spot[] {
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(fine(wide), window.devicePixelRatio || 1);
   [canvas.width, canvas.height] = [Math.round(wide * dpr), Math.round(tall * dpr)];
   const top = canvas.getContext('2d', { willReadFrequently: true })!;
   const chance = seeded(layout);
@@ -333,7 +336,7 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
   top.setTransform(dpr, 0, 0, dpr, 0, 0);
   const margin = wide * 0.11;
   const [base, power] = folio(chance);
-  const type = Math.max(12, wide * 0.046);
+  const type = Math.max(9.5, wide * 0.046);
   const number = (x: number) => {
     top.fillStyle = facing?.[0] ?? red;
     top.font = `${type}px Fell, ${font}`;
@@ -344,7 +347,7 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
     top.fillText(power, l + long + 1, tall * 0.074 - type * 0.38);
   };
 
-  const size = Math.max(3.5, wide / 75); // the height of a letter's body
+  const size = Math.max(2.6, wide / 75); // the height of a letter's body
   const row = size * 3.05;
   const mark = (x: number, y: number, r: number, colour: string) => {
     top.fillStyle = colour;

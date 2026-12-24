@@ -49,8 +49,10 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
   <div class="book" id="book" data-sky={JSON.stringify(charts)} data-old={JSON.stringify(files)}>
     <button type="button" class="edge left" aria-label="Turn to the first page"></button>
     <div class="spread">
+      <canvas class="page" id="paper"></canvas>
       <canvas class="page left" id="left"></canvas>
       <canvas class="page right" id="right"></canvas>
+      <canvas id="leaves"></canvas>
       <canvas id="air"></canvas>
       <button type="button" class="turn left" aria-label="Turn back a page"></button>
       <button type="button" class="turn right" aria-label="Turn the page"></button>
@@ -63,13 +65,16 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
 
 <script>
   import type { Inks } from '../lib/natural';
+  import { blank, drawLeaf } from '../lib/leaf';
   import { arrived, clean, colours, gather } from '../lib/pictures';
-  import { grains, page, pictured, tones, type Grain, type Spot } from '../lib/sand';
+  import { fine, grains, page, pictured, tones, type Grain, type Spot } from '../lib/sand';
 
   type Side = 'left' | 'right';
   const book = document.querySelector<HTMLElement>('#book')!;
   const spread = document.querySelector<HTMLElement>('.spread')!;
   const air = document.querySelector<HTMLCanvasElement>('#air')!;
+  const paper = document.querySelector<HTMLCanvasElement>('#paper')!;
+  const above = document.querySelector<HTMLCanvasElement>('#leaves')!;
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const canvases = { left: document.querySelector<HTMLCanvasElement>('#left')!, right: document.querySelector<HTMLCanvasElement>('#right')! };
   const sky = JSON.parse(book.dataset.sky!);
@@ -108,7 +113,6 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
     page(canvas, spread.clientWidth / 2, spread.clientHeight, side, inks, getComputedStyle(book).fontFamily, layout, seed(), sky, facing);
   function fresh(side: Side, layout = seed(), facing?: string[]) {
     const canvas = document.createElement('canvas');
-    canvas.className = `page ${side}`;
     write(canvas, side, layout, facing);
     return { canvas, layout };
   }
@@ -152,7 +156,6 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
         const { canvas } = fresh(side);
         yield;
         const small = document.createElement('canvas');
-        small.className = canvas.className;
         [small.width, small.height] = [canvas.width >> 1, canvas.height >> 1];
         small.getContext('2d')!.drawImage(canvas, 0, 0, small.width, small.height);
         passing[side].push(small);
@@ -285,14 +288,61 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
     under[side] = leaf;
   }
 
+  // The paper itself, under the writing, and the same with something written on it.
+  let sheets: Record<Side, HTMLCanvasElement>;
+  const roomy = 0.16; // a turning page comes up past the edges of the book
+  function cut() {
+    const [w, h] = [spread.clientWidth / 2, spread.clientHeight];
+    const k = Math.min(fine(w), window.devicePixelRatio || 1);
+    sheets = { left: blank('left', w, h, k, inks.paper, grit), right: blank('right', w, h, k, inks.paper, grit) };
+    [paper.width, paper.height] = [sheets.left.width * 2, sheets.left.height];
+    const pen = paper.getContext('2d')!;
+    pen.drawImage(sheets.left, 0, 0);
+    pen.drawImage(sheets.right, sheets.left.width, 0);
+    [above.width, above.height] = [Math.round((w * 2 + h * roomy * 2) * k), Math.round(h * (1 + roomy * 2) * k)];
+    Object.assign(above.style, { left: `${-h * roomy}px`, top: `${-h * roomy}px`, width: `${w * 2 + h * roomy * 2}px`, height: `${h * (1 + roomy * 2)}px` });
+  }
+  function sheet(side: Side, writing: HTMLCanvasElement) {
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [writing.width, writing.height];
+    const pen = canvas.getContext('2d')!;
+    for (const layer of [sheets[side], writing]) pen.drawImage(layer, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  }
+
   // Turning toward the right lifts the right-hand page: its back is the new left
   // page, and a new right page lies under it. Toward the left is the mirror.
-  let turning: { leaf: Animation; done: () => void }[] = [];
-  function rest() {
-    for (const { leaf, done } of turning.splice(0)) {
-      leaf.onfinish = null;
-      done();
+  type Leafing = { front: () => HTMLCanvasElement; back: () => HTMLCanvasElement; way: 1 | -1; from: number; long: number; cuts: number; done: () => void };
+  let turning: Leafing[] = [];
+  let leafing = false;
+  const once = <T>(make: () => T) => {
+    let made: T | undefined;
+    return () => (made ??= make());
+  };
+  function flap(now: number) {
+    for (const leaf of turning.filter((l) => now >= l.from + l.long)) {
+      turning.splice(turning.indexOf(leaf), 1);
+      leaf.done();
     }
+    const pen = above.getContext('2d')!;
+    pen.setTransform(1, 0, 0, 1, 0, 0);
+    pen.clearRect(0, 0, above.width, above.height);
+    leafing = turning.length > 0;
+    if (!leafing) return;
+    const [w, h] = [spread.clientWidth / 2, spread.clientHeight];
+    pen.scale(above.width / (w * 2 + h * roomy * 2), above.width / (w * 2 + h * roomy * 2));
+    // It is already coming away from the page when the turn begins.
+    const at = (l: Leafing) => (now <= l.from ? 0 : 0.08 + (0.92 * (now - l.from)) / l.long);
+    // Of those still to turn, only the topmost can be seen. Those rising lie over
+    // the ones behind them, and those falling over the ones before.
+    const first = turning.findIndex((l) => at(l) === 0);
+    const shown = first < 0 ? turning : turning.slice(0, first + 1);
+    const [rising, falling] = [shown.filter((l) => at(l) <= 0.5).reverse(), shown.filter((l) => at(l) > 0.5)];
+    for (const l of [...rising, ...falling]) drawLeaf(pen, { front: l.front(), back: l.back(), way: l.way, t: at(l), cuts: l.cuts }, h * roomy + w, h * roomy, w, h);
+    requestAnimationFrame(flap);
+  }
+  function rest() {
+    for (const { done } of turning.splice(0)) done();
     const all = gusts;
     gusts = [];
     all.forEach((g) => g.land());
@@ -316,39 +366,35 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
       for (const side of ['left', 'right'] as const) lay(side, next[side]);
       return;
     }
-    let front = document.createElement('canvas');
-    front.className = `page ${to}`;
-    copy(canvases[to], front);
-    wipe(canvases[to]);
+    const was = canvases[to];
+    let front: () => HTMLCanvasElement = (() => {
+      const made = sheet(to, was);
+      return () => made;
+    })();
+    wipe(was);
     const wind = to === 'right' ? -1 : 1;
+    const now = performance.now();
+    const [long, gap] = leaves === 1 ? [1150, 0] : [820, 95];
     for (let i = 0; i < leaves; i++) {
-      const leaf = document.createElement('div');
-      leaf.className = `leaf ${to}`;
       const final = i === leaves - 1;
-      const back = final ? document.createElement('canvas') : (passing[other].shift() ?? fresh(other).canvas); // the last one's writing is still in the air
-      back.className = `page ${other}`;
-      leaf.append(front, back);
-      if (!final) front = passing[to].shift() ?? fresh(to).canvas;
-      leaf.style.zIndex = String(leaves - i);
-      spread.append(leaf);
-      const turned = leaf.animate(
-        [{ transform: 'rotateY(0deg)' }, { transform: `rotateY(${to === 'right' ? -180 : 180}deg)` }],
-        { duration: leaves === 1 ? 750 : 480, delay: i * 85, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'both' },
-      );
-      // Past the middle, the last to turn lies on top.
-      const rise = setTimeout(() => (leaf.style.zIndex = String(leaves + i)), i * 85 + (leaves === 1 ? 375 : 240));
-      const done = () => {
-        clearTimeout(rise);
-        if (final) wipe(canvases[other]);
-        else copy(back, canvases[other]);
-        leaf.remove();
-      };
-      turned.onfinish = done;
-      turning.push({ leaf: turned, done });
+      const back = final ? null : (passing[other].shift() ?? fresh(other).canvas); // the last one's writing is still in the air
+      turning.push({
+        front, back: back ? once(() => sheet(other, back)) : () => sheets[other],
+        way: to === 'right' ? 1 : -1, from: now + i * gap, long, cuts: leaves === 1 ? 56 : 26,
+        done() {
+          if (back) copy(back, canvases[other]);
+          else wipe(canvases[other]);
+        },
+      });
+      if (final) break;
+      const under = passing[to].shift() ?? fresh(to).canvas;
+      front = once(() => sheet(to, under));
     }
-    const lead = (leaves - 1) * 85;
-    arrive(to, next[to], wind, lead + 120);
-    arrive(other, next[other], wind, lead + 480);
+    if (!leafing) requestAnimationFrame(flap);
+    leafing = true;
+    const lead = (leaves - 1) * gap;
+    arrive(to, next[to], wind, lead + 260);
+    arrive(other, next[other], wind, lead + long - 420);
   }
 
   // Brush a page and its writing runs like sand, and settles as other words. It
@@ -364,7 +410,7 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
     const pace = Math.hypot(dx, dy);
     if (still.matches || pace < 2 || pace > 160) return;
     const side: Side = px < r.width / 2 ? 'left' : 'right';
-    if (arriving.has(side) || turning.some((t) => t.leaf.playState === 'running')) return;
+    if (arriving.has(side) || turning.length) return;
     const steps = Math.ceil(pace / 14);
     for (let i = 1; i <= steps; i++) puff(side, from[0] + (dx * i) / steps - (side === 'right' ? r.width / 2 : 0), from[1] + (dy * i) / steps, dx, dy);
   }
@@ -523,7 +569,7 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
       g.fill();
     }
   }
-  book.style.setProperty('--grit', `url(${grit.toDataURL()})`);
+  book.style.setProperty('--grit', `url(${grit.toDataURL()})`); // the cover has it too
 
   thick();
   let wide = 0;
@@ -532,6 +578,7 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
     wide = spread.clientWidth;
     rest();
     mixInks();
+    cut();
     openings = [];
     passing = { left: [], right: [] };
     works = work();
@@ -623,20 +670,15 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
   }
   .book .edge.left { --much: var(--before); }
   .book .edge.right { --much: var(--after); }
-  .spread { position: relative; flex: 1; aspect-ratio: 1.42; perspective: 1800px; background: var(--line); }
-  .spread .page { position: absolute; top: 0; width: 50%; height: 100%; background-color: var(--paper); }
-  .leaf .page:first-child { box-shadow: 0 0 1.2rem rgb(60 40 0 / 0.18); }
+  .spread { position: relative; flex: 1; aspect-ratio: 1.42; background: var(--paper); }
+  .spread .page { position: absolute; top: 0; width: 50%; height: 100%; }
+  .spread #paper { width: 100%; }
+  .spread .page.right { right: 0; }
+  #leaves { position: absolute; z-index: 20; pointer-events: none; }
   #air { position: absolute; z-index: 30; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  .spread .page.left { left: 0; background-image: linear-gradient(90deg, rgb(120 80 20 / 0.2), rgb(120 80 20 / 0.05) 5%, transparent 14% 58%, rgb(255 253 244 / 0.4) 76%, rgb(96 64 24 / 0.13) 90%, rgb(60 38 14 / 0.42)), radial-gradient(120% 90% at 60% 50%, transparent 62%, rgb(140 92 32 / 0.15)), var(--grit); background-size: auto, auto, 360px; }
-  .spread .page.right { right: 0; background-image: linear-gradient(270deg, rgb(120 80 20 / 0.2), rgb(120 80 20 / 0.05) 5%, transparent 14% 58%, rgb(255 253 244 / 0.4) 76%, rgb(96 64 24 / 0.13) 90%, rgb(60 38 14 / 0.42)), radial-gradient(120% 90% at 40% 50%, transparent 62%, rgb(140 92 32 / 0.15)), var(--grit); background-size: auto, auto, 360px; background-position: 0 0, 0 0, 120px 90px; }
   .spread .turn { position: absolute; z-index: 40; top: 0; width: 50%; height: 100%; background: transparent; touch-action: pan-y; }
   .spread .turn.left { left: 0; }
   .spread .turn.right { right: 0; }
-  .leaf { position: absolute; top: 0; width: 50%; height: 100%; transform-style: preserve-3d; }
-  .leaf.right { left: 50%; transform-origin: left; }
-  .leaf.left { left: 0; transform-origin: right; }
-  .leaf .page { left: 0; right: 0; width: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-  .leaf .page:last-child { transform: rotateY(180deg); }
 </style>
 <style>
   /* The figures of a seventeenth-century Oxford type, for the page numbers. */
