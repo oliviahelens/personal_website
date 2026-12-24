@@ -19,8 +19,6 @@ const places = [
 >
   <h1>The Night Sky</h1>
 
-  <p class="how">Turn the sky to move through the night. Tap a constellation for its stars.</p>
-
   <div class="sky">
     <canvas id="sky" role="img" aria-label="A round map of the night sky, with the constellations drawn in"></canvas>
     <p class="picked" aria-live="polite"></p>
@@ -32,13 +30,12 @@ const places = [
           <option value="here">Where I am</option>
         </select>
       </label>
+      <label>On
+        <input type="date" id="date" min="0001-01-01" max="2999-12-31" required />
+      </label>
       <span class="group">
         <button type="button" data-step="-1">&minus; 1 hour</button>
         <button type="button" data-step="1">+ 1 hour</button>
-      </span>
-      <span class="group">
-        <button type="button" data-months="-1">&minus; 1 month</button>
-        <button type="button" data-months="1">+ 1 month</button>
       </span>
       <button type="button" id="tonight">Tonight</button>
       <label><input type="checkbox" id="names" checked /> Names</label>
@@ -59,6 +56,7 @@ const places = [
   const select = document.querySelector<HTMLSelectElement>('#place')!;
   const names = document.querySelector<HTMLInputElement>('#names')!;
   const pickedText = document.querySelector('.picked')!;
+  const date = document.querySelector<HTMLInputElement>('#date')!;
   const whenText = document.querySelector('.when')!;
 
   const HOUR = 3_600_000;
@@ -69,32 +67,29 @@ const places = [
   let picked = '';
   let size = 0;
 
-  // How far the clocks of the chosen place are from UTC at a given moment.
-  function offset(at: number) {
+  // Clocks there, written as if they were UTC so a date can be read off or
+  // changed, and back again.
+  function toClock(at: number) {
     const parts = new Intl.DateTimeFormat('en-US', {
       timeZone: place.zone, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23',
     }).formatToParts(at);
     const [year, month, day, hour, minute] = ['year', 'month', 'day', 'hour', 'minute']
       .map((type) => Number(parts.find((p) => p.type === type)!.value));
-    return Date.UTC(year, month - 1, day, hour, minute) - Math.floor(at / 60_000) * 60_000;
+    const clock = new Date(0);
+    clock.setUTCFullYear(year, month - 1, day);
+    clock.setUTCHours(hour, minute);
+    return clock;
   }
-  // Changes the date or the clock as someone standing there would read it.
-  function local(at: number, change: (clock: Date) => void) {
-    const clock = new Date(at + offset(at));
-    change(clock);
-    return clock.getTime() - offset(clock.getTime() - offset(at));
+  function fromClock(clock: Date) {
+    const offset = (at: number) => toClock(at).getTime() - Math.floor(at / 60_000) * 60_000;
+    const wanted = clock.getTime();
+    return wanted - offset(wanted - offset(wanted));
   }
   // Nine in the evening, today.
   function ninePm() {
-    return local(Date.now(), (clock) => clock.setUTCHours(21, 0, 0, 0));
-  }
-  // The same day of another month, or its last day if it is shorter.
-  function months(by: number) {
-    return local(time, (clock) => {
-      const day = clock.getUTCDate();
-      clock.setUTCMonth(clock.getUTCMonth() + by);
-      if (clock.getUTCDate() !== day) clock.setUTCDate(0);
-    });
+    const clock = toClock(Date.now());
+    clock.setUTCHours(21, 0);
+    return fromClock(clock);
   }
 
   // Where a point on the sky falls on the wheel: straight up in the middle, the
@@ -105,9 +100,12 @@ const places = [
   let cosLat = 1;
   const radius = () => size / 2 - 26;
   function put(ra: number, dec: number): Point {
-    const h = turn - ra * rad;
-    const sinDec = Math.sin(dec * rad);
-    const cosDec = Math.cos(dec * rad);
+    const [a, d] = drift(ra * rad, dec * rad);
+    return project(turn - a, d);
+  }
+  function project(h: number, d: number): Point {
+    const sinDec = Math.sin(d);
+    const cosDec = Math.cos(d);
     const up = sinDec * sinLat + cosDec * cosLat * Math.cos(h);
     const east = -cosDec * Math.sin(h);
     const north = sinDec * cosLat - cosDec * Math.cos(h) * sinLat;
@@ -116,9 +114,27 @@ const places = [
   }
   const inside = ([x, y]: Point, by = 0) => Math.hypot(x - size / 2, y - size / 2) < radius() - by;
 
+  // The earth wobbles like a top, once in 26,000 years, so the stars drift from
+  // where they were mapped in 2000. (Lieske's angles, good for a few millennia.)
+  let zeta = 0;
+  let z = 0;
+  let theta = 0;
+  function drift(a: number, d: number): Point {
+    const x = Math.cos(d) * Math.cos(a + zeta);
+    return [
+      Math.atan2(Math.cos(d) * Math.sin(a + zeta), Math.cos(theta) * x - Math.sin(theta) * Math.sin(d)) + z,
+      Math.asin(Math.max(-1, Math.min(1, Math.sin(theta) * x + Math.cos(theta) * Math.sin(d)))),
+    ];
+  }
+
   function aim() {
     const days = time / 86_400_000 - 10_957.5; // since noon on 1 January 2000
-    turn = (280.46061837 + 360.98564736629 * days + place.lon) * rad;
+    const t = days / 36_525;
+    const second = rad / 3600;
+    zeta = (2306.2181 + (0.30188 + 0.017998 * t) * t) * t * second;
+    z = (2306.2181 + (1.09468 + 0.018203 * t) * t) * t * second;
+    theta = (2004.3109 - (0.42665 + 0.041833 * t) * t) * t * second;
+    turn = (280.46061837 + 360.98564736629 * days + 0.000387933 * t * t + place.lon) * rad;
     sinLat = Math.sin(place.lat * rad);
     cosLat = Math.cos(place.lat * rad);
   }
@@ -234,6 +250,8 @@ const places = [
     ctx.restore();
 
     pickedText.textContent = chosen ? chosen.name + (chosen.en ? `, ${chosen.en}` : '') : '';
+    const day = toClock(time).toISOString().slice(0, 10);
+    if (date.value !== day) date.value = day;
     whenText.textContent = new Date(time).toLocaleString('en-US', {
       timeZone: place.zone, month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
     });
@@ -262,7 +280,7 @@ const places = [
   const angle = (e: PointerEvent) => {
     const box = canvas.getBoundingClientRect();
     const south = place.lat < 0;
-    const [px, py] = put(0, south ? -90 : 90);
+    const [px, py] = project(0, (south ? -90 : 90) * rad);
     return (Math.atan2(e.clientY - box.top - py, e.clientX - box.left - px) * (south ? 1 : -1));
   };
   let held: { angle: number; x: number; y: number; moved: boolean } | null = null;
@@ -297,12 +315,15 @@ const places = [
       draw();
     }),
   );
-  document.querySelectorAll<HTMLButtonElement>('[data-months]').forEach((button) =>
-    button.addEventListener('click', () => {
-      time = months(Number(button.dataset.months));
-      draw();
-    }),
-  );
+  // Another day, at the same time of night.
+  date.addEventListener('change', () => {
+    if (!date.validity.valid) return;
+    const [year, month, day] = date.value.split('-').map(Number);
+    const clock = toClock(time);
+    clock.setUTCFullYear(year, month - 1, day);
+    time = fromClock(clock);
+    draw();
+  });
   document.querySelector('#tonight')!.addEventListener('click', () => {
     time = ninePm();
     draw();
@@ -312,8 +333,9 @@ const places = [
   // "Where I am" asks the browser, and the answer never leaves the page.
   let before = select.value;
   const go = (to: Place) => {
+    const clock = toClock(time);
     place = to;
-    time = ninePm();
+    time = fromClock(clock);
     before = select.value;
     draw();
   };
@@ -336,8 +358,6 @@ const places = [
 </script>
 
 <style>
-  .how { margin-bottom: 1.5rem; }
-
   #sky {
     display: block;
     width: 100%;
@@ -368,7 +388,7 @@ const places = [
     font-size: 0.85rem;
   }
   .group { display: inline-flex; gap: 0.4rem; }
-  .controls button, .controls select {
+  .controls button, .controls select, #date {
     padding: 0.28rem 0.7rem;
     border: 1px solid var(--rule);
     border-radius: 2px;
@@ -378,7 +398,7 @@ const places = [
     font-size: 0.82rem;
     cursor: pointer;
   }
-  .controls select { margin-left: 0.35rem; background: var(--bg); }
-  .controls button:hover, .controls select:hover { border-color: var(--muted); color: var(--fg); }
+  .controls select, #date { margin-left: 0.35rem; background: var(--bg); }
+  .controls button:hover, .controls select:hover, #date:hover { border-color: var(--muted); color: var(--fg); }
   .controls input { accent-color: var(--fg); vertical-align: -0.1em; }
 </style>
