@@ -97,16 +97,6 @@ const winter = [
   { name: 'Grove', at: [-121.9, 36.6], dx: -10, dy: 31, anchor: 'end' },
 ].map((p) => ({ ...p, xy: projection(p.at as [number, number])! }));
 const months = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
-// How the map is corrected, written out as on /starlings.
-const math = (inside: string) => `<math><mrow>${inside}</mrow></math>`;
-const at = (letter: string) => `<msub><mi>${letter}</mi><mrow><mi>p</mi><mi>w</mi></mrow></msub>`;
-const formula = `${at('s')}<mo lspace="0.35em" rspace="0.35em">=</mo><mfrac displaystyle="true"><mrow>${at('m')}</mrow><mrow>${at('a')}<mo lspace="0.3em" rspace="0.3em">+</mo><mn>60</mn></mrow></mfrac>`;
-const meanings = [
-  [at('s'), 'how thick the monarchs are drawn at place <i>p</i> in week <i>w</i>'],
-  [at('m'), 'monarchs people have recorded there in that week, over every year'],
-  [at('a'), 'everything living they recorded there in that week, plants included'],
-  ['<mn>60</mn>', 'keeps a place where hardly anyone looks from counting for much'],
-];
 const payload = JSON.stringify({
   W, H, rows: year.rows, cols: year.cols, share: year.share, count: year.count,
   perches: perches.map(([x, y, r, c]) => [Math.round(x * 10), Math.round(y * 10), Math.round(r * 100), Math.round(c * 100)]).flat(),
@@ -162,19 +152,13 @@ const payload = JSON.stringify({
       </div>
     </div>
   </div>
-  <section class="sums">
-    <img class="plate" src="/monarchs/plate.webp" width="760" height="1121" loading="lazy" alt="Two monarchs, a caterpillar and a chrysalis on a stem of flowering milkweed" />
-    <div class="formula" set:html={math(formula)} />
-    <dl>
-      {meanings.map(([sign, meaning]) => (
-        <>
-          <dt set:html={math(sign)} />
-          <dd set:html={meaning} />
-        </>
-      ))}
-    </dl>
-    <p>Sightings from <a href="https://www.inaturalist.org/taxa/48662-Danaus-plexippus">iNaturalist</a>. Monarchs and milkweed drawn by John Abbot in Georgia, from <a href="https://archive.org/details/mobot31753000314424">Smith and Abbot</a> (1797).</p>
-  </section>
+  <figure>
+    <img src="/monarchs/plate.webp" width="760" height="1121" loading="lazy" alt="Two monarchs, a caterpillar and a chrysalis on a stem of flowering milkweed" />
+    <figcaption>
+      Sightings from <a href="https://www.inaturalist.org/taxa/48662-Danaus-plexippus">iNaturalist</a>, corrected for where people look.<br />
+      Monarchs and milkweed drawn by John Abbot in Georgia, from <a href="https://archive.org/details/mobot31753000314424">Smith and Abbot</a> (1797).
+    </figcaption>
+  </figure>
   <script type="application/json" id="year" set:html={payload} />
 </Base>
 
@@ -209,23 +193,11 @@ const payload = JSON.stringify({
   #play { width: 4.2rem; }
   button:hover { color: var(--fg); border-color: var(--muted); }
   button[aria-pressed='true'] { color: var(--fg); border-color: var(--muted); }
-  .sums { margin: 2.2rem 0 1.5rem; }
-  .sums p { margin: 0; }
-  .plate { float: right; width: 15.5rem; height: auto; margin: 0 0 1rem 2rem; }
-  .formula { margin: 0 0 1.4rem; line-height: 3; }
-  dl { display: grid; overflow: hidden; grid-template-columns: 3rem minmax(0, 1fr); gap: 0.3rem 1rem; margin: 0 0 1.2rem; }
-  dd { margin: 0; }
-  @font-face {
-    font-family: 'STIX Signs';
-    src: url('/fonts/stix-math-signs.woff2') format('woff2');
-    font-display: swap;
-  }
-  .sums :global(math) { font-family: 'STIX Signs', 'EB Garamond', math; font-size: 1.06em; }
-  .sums :global(mi) { font-family: 'EB Garamond', serif; font-style: italic; text-transform: none; }
-  .sums :global(mn) { font-family: 'EB Garamond', serif; font-variant-numeric: lining-nums tabular-nums; }
+  figure { margin: 3rem 0 1.5rem; text-align: center; }
+  img { display: block; width: min(22rem, 78%); height: auto; margin: 0 auto 1.8rem; }
+  figcaption { font-size: 0.9rem; line-height: 1.6; color: var(--muted); text-wrap: balance; }
   @media (max-width: 36.5rem) {
     .winter text { font-size: 33px; }
-    .plate { float: none; display: block; width: min(17rem, 78%); margin: 0 auto 2.2rem; }
     .winter .small { display: none; }
     .when { gap: 0.8rem; }
     output { flex-basis: 100%; }
