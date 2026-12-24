@@ -42,6 +42,9 @@ const cases = shelves.map(({ label, books }) => ({ label, spines: books.map((boo
   };
 }) }));
 
+// Shelves with more books than this start folded on phones.
+const LONG = 40;
+
 const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
 ---
 <div class="bookcase">
@@ -64,6 +67,9 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
           </li>
         ))}
       </ul>
+      {spines.length > LONG && (
+        <button type="button" class="show-all" aria-expanded="false" hidden>Show all {spines.length} books</button>
+      )}
     </section>
   ))}
 
@@ -102,6 +108,31 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
       dialog.showModal();
     }),
   );
+  // Only fold long shelves once the script is here to unfold them.
+  document.querySelectorAll<HTMLButtonElement>('.show-all').forEach((button) => {
+    const shelf = button.previousElementSibling!;
+    const unfold = () => {
+      shelf.classList.remove('folded');
+      button.remove();
+    };
+    shelf.classList.add('folded');
+    button.hidden = false;
+    button.addEventListener('click', () => {
+      unfold();
+      // Carry on from the first book that was out of sight.
+      const top = shelf.getBoundingClientRect().top + 2.5 * shelf.querySelector('li')!.offsetHeight;
+      [...shelf.querySelectorAll('li')]
+        .find((li) => li.getBoundingClientRect().top >= top)
+        ?.querySelector('a')
+        ?.focus({ preventScroll: true });
+    });
+    // Tabbing past the fold opens it too.
+    shelf.addEventListener('focusin', (e) => {
+      const li = (e.target as HTMLElement).closest('li')!;
+      if (matchMedia('(max-width: 48rem)').matches && li.offsetTop - (shelf as HTMLElement).offsetTop >= 2.5 * li.offsetHeight) unfold();
+    });
+  });
+
   // A click on the backdrop lands on the dialog itself.
   dialog.addEventListener('click', (e) => {
     if (e.target === dialog) dialog.close();
@@ -196,6 +227,26 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
     text-overflow: ellipsis;
     font-size: 0.7rem;
     line-height: 1.2;
+  }
+
+  .show-all { display: none; }
+  @media (max-width: 48rem) {
+    .folded { max-height: calc(3 * var(--row)); overflow: hidden; }
+    .show-all:not([hidden]) {
+      display: block;
+      width: 100%;
+      padding: 0.7rem;
+      border: 0;
+      background: var(--wood);
+      color: #1d1608;
+      font: inherit;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    :global(:root[data-theme='dark']) .show-all { color: #fffbec; }
+  }
+  @media (max-width: 48rem) and (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme='light'])) .show-all { color: #fffbec; }
   }
 
   .pulled {
