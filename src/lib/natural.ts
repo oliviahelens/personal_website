@@ -447,7 +447,16 @@ const island: Plate = (top, chance, { ink, red, gold, green, blue, rose, paper }
       picture.data[k * 4 + 3] = all * 255;
     }
   pen.putImageData(picture, 0, 0);
+  // Seen through an oval, like a map in a locket.
+  const oval = new Path2D();
+  oval.ellipse(0, 0, 0.985, 1.18, 0, 0, 7);
+  top.save();
+  top.clip(oval);
   top.drawImage(canvas, -1, -1.22, 2, 2.44);
+  top.restore();
+  top.strokeStyle = gold;
+  top.lineWidth = 0.014;
+  top.stroke(oval);
 };
 
 // ---------- a strip of paper folded in half twelve times, and opened

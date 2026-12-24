@@ -2,6 +2,8 @@
 // twice: an unknown script, a number that follows from nothing, painted initials,
 // whole-page plates, and engravings.
 import { engrave } from './engraving';
+import { letter, room, type Width } from './hand';
+import { dress, flower, frame, gild, initial, vine, wreath } from './ornament';
 import { pictures } from './pictures';
 import { natural, small, type Inks, type Plate, type Sky } from './natural';
 const seeded = (seed: number) => () => {
@@ -10,23 +12,6 @@ const seeded = (seed: number) => () => {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
-
-// The alphabet. The pages change but the script does not, so it is made once,
-// from the same seed, out of the few movements a pen makes.
-const pen: string[] = [
-  'M.1 0V1', 'M.5 0V1', 'M.5 -.4V1', 'M.1 0V1.4', 'M0 .02H.7', 'M.1 .5C.1 -.15 .75 -.15 .75 .5', 'M.1 .5C.1 1.15 .75 1.15 .75 .5',
-  'M.6 .1C-.1 -.1 -.1 1.1 .6 .9', 'M.1 .1C.8 -.1 .8 1.1 .1 .9', 'M.1 1C.4 1 .5 .7 .5 0', 'M.05 .5C.25 .2 .45 .8 .7 .5', 'M.5 1C.5 1.5 .1 1.5 .05 1.25',
-  'M.1 0L.65 1', 'M.65 0C.5 .6 .3 .8 .05 1', 'M.3 -.33L.42 -.3', 'M.3 .5a.17 .17 0 1 0 .34 0a.17 .17 0 1 0 -.34 0',
-];
-const script = (() => {
-  const chance = seeded(1975);
-  return Array.from({ length: 30 }, () => {
-    const parts = new Set<string>();
-    const size = 2 + Math.floor(chance() * 1.7);
-    while (parts.size < size) parts.add(pen[Math.floor(chance() * pen.length)]);
-    return new Path2D([...parts].join(''));
-  });
-})();
 
 type Random = () => number;
 export type Spot = [x: number, y: number, w: number, h: number];
@@ -228,6 +213,19 @@ const plates: Plate[] = [
 ];
 
 const kept = new Map<string, HTMLCanvasElement>();
+function keep(key: string, w: number, h: number, draw: (pen: CanvasRenderingContext2D) => void) {
+  let made = kept.get(key);
+  if (!made) {
+    if (kept.size > 26) kept.delete(kept.keys().next().value!);
+    made = document.createElement('canvas');
+    [made.width, made.height] = [w, h];
+    const pen = made.getContext('2d')!;
+    pen.lineCap = pen.lineJoin = 'round';
+    draw(pen);
+    kept.set(key, made);
+  }
+  return made;
+}
 
 // Writes one page. The layout seed says what goes where, and the letter seed only
 // which letters it is in, so the same page can be made to say something else.
@@ -239,30 +237,28 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
   const chance = seeded(layout);
   const spell = seeded(letters);
   const between = (a: number, b: number) => a + chance() * (b - a);
-  const { ink, red, gold, green, paper } = inks;
+  const { ink, red, gold, green, blue, paper } = inks;
+  const name = `${layout} ${canvas.width} ${ink} ${paper}`;
   top.lineCap = top.lineJoin = 'round';
   const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   // Pictures are drawn apart and laid in, since they take a while and a page is
-  // often written again. The square in the middle is theirs, and what room is
-  // left above and below it.
-  const picture = (x: number, y: number, across: number, high: number, from: (Plate[] | 'engraving')[]) => {
+  // often written again.
+  const picture = (x: number, y: number, across: number, high: number, from: (Plate[] | 'engraving')[], ringed = false) => {
     const [w, h] = [across, high].map((v) => Math.round(v * dpr));
-    const key = `${layout} ${w} ${ink} ${paper}`;
-    if (!kept.has(key)) {
-      if (kept.size > 14) kept.delete(kept.keys().next().value!);
+    const made = keep(`${name} picture`, w, h, (pen) => {
       const choose = seeded(layout + 1);
       const kind = from[Math.floor(choose() * from.length)];
-      const made = document.createElement('canvas');
-      [made.width, made.height] = [w, h];
-      const pen = made.getContext('2d')!;
       const old = pictures(layout, from[0] === small, choose);
       if (old.length) {
         // From an old book, as large as the space allows.
         const [cols, rows] = old.length > 1 ? [2, 3] : [1, 1];
+        // One creature on a page to itself looks lost without a wreath.
+        const alone = ringed && old.length === 1 && old[0].width > old[0].height * 1.02;
+        if (alone) wreath(pen, w / 2, h / 2, w * 0.485, dress(pen, inks, choose, w), choose);
         pen.imageSmoothingQuality = 'high';
         old.forEach((image, i) => {
           const [cw, ch] = [w / cols, h / rows];
-          const scale = Math.min(cw / image.width, ch / image.height) * (old.length > 1 ? 0.86 : 0.98);
+          const scale = Math.min(cw / image.width, ch / image.height, alone ? (w * 0.8) / Math.hypot(image.width, image.height) : 9) * (old.length > 1 ? 0.86 : 0.98);
           const [iw, ih] = [image.width * scale, image.height * scale];
           pen.drawImage(image, (i % cols) * cw + (cw - iw) / 2, Math.floor(i / cols) * ch + (ch - ih) / 2, iw, ih);
         });
@@ -270,140 +266,218 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
       else {
         const plate = kind[Math.floor(choose() * kind.length)];
         const scale = w * 0.49;
-        pen.lineCap = pen.lineJoin = 'round';
         pen.translate(w / 2, h / 2);
         pen.scale(scale, scale);
         pen.lineWidth = Math.max(0.8, across / 300) * dpr / scale;
         plate(pen, choose, inks, sky);
       }
-      kept.set(key, made);
-    }
-    top.drawImage(kept.get(key)!, x, y, across, high);
+    });
+    top.drawImage(made, x, y, across, high);
+  };
+  // So is everything a painter would add, all on one sheet.
+  const paint = (draw: (pen: CanvasRenderingContext2D, chance: Random) => void) => {
+    const made = keep(`${name} paint`, canvas.width, canvas.height, (pen) => {
+      pen.scale(dpr, dpr);
+      draw(pen, seeded(layout + 2));
+    });
+    top.drawImage(made, 0, 0, wide, tall);
   };
 
-  // A broad nib, held at a slant: each letter is a few thin strokes side by side.
-  const letter = (x: number, y: number, size: number, colour: string, which = spell() ** 1.5) => {
-    top.strokeStyle = colour;
-    top.lineWidth = 0.075;
-    const glyph = script[Math.floor(which * script.length)];
-    for (let k = -1.5; k <= 1.5; k++) {
-      top.setTransform(dpr * size, 0, dpr * size * -0.08, dpr * size, dpr * (x + k * 0.05 * size), dpr * (y - k * 0.035 * size));
-      top.stroke(glyph);
-    }
-    top.setTransform(dpr, 0, 0, dpr, 0, 0);
-  };
   const stand: Spot[] = [];
-  const line = (x: number, y: number, long: number, size: number, colour: string) => {
-    let at = 0;
-    while (at < long - size * 0.8) {
-      const word = Math.min(1 + Math.floor(chance() * 7), Math.floor((long - at) / (size * 0.92)));
-      for (let i = 0; i < word; i++, at += size * 0.92) {
-        const drop = y + (chance() - 0.5) * size * 0.05;
-        letter(x + at, drop, size, colour);
-        stand.push([(x + at - size * 0.15) * dpr, (drop - size * 0.46) * dpr, size * 0.92 * dpr, size * 2.02 * dpr]);
+  // Words, of letters whose widths the layout settles, spread to fill the line.
+  const line = (x: number, y: number, long: number, size: number, colour: string, full = true) => {
+    const words: Width[][] = [];
+    const gap = size * 0.72;
+    let used = -gap;
+    for (let miss = 0; miss < 4; ) {
+      const count = 1 + Math.floor(chance() ** 1.15 * (8 - miss * 2));
+      const word = Array.from({ length: count }, (_, i): Width => {
+        const roll = chance();
+        return i === count - 1 && count > 1 && roll < 0.4 ? 'last' : roll < 0.42 ? 'narrow' : roll < 0.89 ? 'middling' : 'wide';
+      });
+      const width = word.reduce((sum, w) => sum + room[w], 0) * size;
+      if (used + gap + width > long) miss++;
+      else {
+        words.push(word);
+        used += gap + width;
       }
-      at += size * 0.7;
     }
+    const spread = gap + (full && words.length > 1 ? Math.min(size * 1.1, (long - used) / (words.length - 1)) : 0);
+    let at = x;
+    top.strokeStyle = colour;
+    for (const word of words) {
+      top.globalAlpha = 0.84 + chance() * 0.16; // a quill runs dry, and is dipped again
+      for (const w of word) {
+        letter(top, at, y, size, w, spell() ** 1.25);
+        stand.push([(at - size * 0.04) * dpr, (y - size * 0.84) * dpr, room[w] * size * dpr, size * 2.47 * dpr]);
+        at += room[w] * size;
+      }
+      at += spread;
+    }
+    top.globalAlpha = 1;
+    return used;
   };
 
   top.setTransform(dpr, 0, 0, dpr, 0, 0);
   const margin = wide * 0.11;
   const [base, power] = folio(chance);
   const type = Math.max(12, wide * 0.046);
-  top.fillStyle = red;
-  top.font = `${type}px Fell, ${font}`;
-  const long = top.measureText(base).width;
-  const x = side === 'left' ? margin : wide - margin - long - (power ? type * 0.45 : 0);
-  top.fillText(base, x, tall * 0.078);
-  top.font = `${type * 0.68}px Fell, ${font}`;
-  top.fillText(power, x + long + 1, tall * 0.078 - type * 0.38);
+  const number = (x: number) => {
+    top.fillStyle = red;
+    top.font = `${type}px Fell, ${font}`;
+    const long = top.measureText(base).width;
+    const l = side === 'left' ? x : wide - x - long - (power ? type * 0.45 : 0);
+    top.fillText(base, l, tall * 0.074);
+    top.font = `${type * 0.68}px Fell, ${font}`;
+    top.fillText(power, l + long + 1, tall * 0.074 - type * 0.38);
+  };
 
-  const size = Math.max(5.4, wide / 46); // a letter's height
-  if (chance() < 0.44) {
-    // A plate, in a gilded frame, with a line beneath to explain it.
+  const size = Math.max(5, wide / 50); // a letter's height
+  const row = size * 2.5;
+  const mark = (x: number, y: number, r: number, colour: string) => {
+    top.fillStyle = colour;
+    top.beginPath();
+    for (const [a, b] of [[0, -r], [r, 0], [0, r], [-r, 0]]) top.lineTo(x + a, y + b);
+    top.fill();
+  };
+
+  const roll = chance();
+  if (roll < 0.44) {
+    // A plate in a gilded frame, sometimes with a round head, and a line beneath.
+    number(margin);
     const [l, t, w, h]: Spot = [margin, tall * 0.115, wide - 2 * margin, tall * 0.735];
-    for (const [inset, colour, thick] of [[0, gold, 1.6], [3.5, ink, 0.6]] as const) {
-      top.strokeStyle = colour;
-      top.lineWidth = thick;
-      top.strokeRect(l + inset, t + inset, w - inset * 2, h - inset * 2);
-    }
-    for (const [cx, cy] of [[l, t], [l + w, t], [l, t + h], [l + w, t + h]]) {
-      top.fillStyle = red;
+    const arch = chance() < 0.36;
+    paint((pen, chance) => frame(pen, l, t, w, h, inks, dress(pen, inks, chance, wide), arch, chance));
+    const across = w * (arch ? 0.84 : 0.92);
+    const high = Math.min(across * 1.24, h - (arch ? h * 0.13 : 10));
+    top.save();
+    if (arch) {
+      const r = w / 2 - 9;
       top.beginPath();
-      for (const [a, b] of [[0, -4.5], [4.5, 0], [0, 4.5], [-4.5, 0]]) top.lineTo(cx + a, cy + b);
-      top.fill();
+      top.moveTo(l + 9, t + h - 9);
+      top.arc(l + w / 2, t + 9 + r, r, Math.PI, 0);
+      top.lineTo(l + w - 9, t + h - 9);
+      top.clip();
     }
-    const across = w * 0.93;
-    const high = Math.min(across * 1.24, h - 10);
-    picture(l + (w - across) / 2, t + (h - high) / 2, across, high, [natural, natural, 'engraving', plates]);
-    const wideLine = w * between(0.45, 0.8);
+    picture(l + (w - across) / 2, t + (arch ? h - high - h * 0.025 : (h - high) / 2), across, high, [natural, natural, 'engraving', plates], !arch);
+    top.restore();
+    const wideLine = w * between(0.5, 0.8);
     line(l + (w - wideLine) / 2, tall * 0.9, wideLine, size, ink);
     return stand;
   }
 
-  const columns = wide > 230 ? 2 : 1;
-  const gutter = wide * 0.065;
-  const across = (wide - 2 * margin - gutter * (columns - 1)) / columns;
-  const row = size * 2.1;
-  const [head, rows] = [tall * 0.125, Math.floor((tall * 0.8) / row)];
-  const pictured = chance() < 0.42 ? Math.floor(chance() * columns) : -1;
-  const breadth = across * (columns === 1 ? 0.86 : 1);
-  const deep = Math.ceil((breadth * 1.1) / row) + 1;
-  const start = 7 + Math.floor(chance() * (rows - deep - 11));
-  const capital = chance() < 0.75 ? 4 : 0; // how many lines the initial stands beside
+  // Written pages: in two columns, in one with a painted margin, bordered all
+  // round, or in verse.
+  const narrow = wide < 230;
+  const kind = roll < 0.68 ? 'columns' : roll < 0.83 ? 'margin' : roll < 0.92 ? 'border' : 'verse';
+  const outer = kind === 'margin' ? wide * 0.27 : kind === 'border' ? wide * 0.205 : margin;
+  const inner = kind === 'border' ? wide * 0.205 : margin;
+  const start = side === 'left' ? outer : inner;
+  const body = wide - outer - inner;
+  number(kind === 'margin' ? wide * 0.07 : margin);
+  const columns = kind === 'columns' && !narrow ? 2 : 1;
+  const gutter = wide * 0.06;
+  const across = (body - gutter * (columns - 1)) / columns;
+  const head = tall * (kind === 'border' ? 0.212 : 0.132);
+  const rows = Math.floor((tall * (kind === 'border' ? 0.635 : 0.79)) / row);
 
-  for (let c = 0; c < columns; c++) {
-    const left = margin + c * (across + gutter);
-    let fresh = c === 0;
-    let lines = 5 + Math.floor(chance() * 5);
-    for (let r = 0; r < rows; r++) {
-      if (c === pictured && r >= start && r < start + deep) continue;
-      const y = head + r * row;
-      const beside = !c && r < capital ? capital * row * 0.98 : 0;
-      const last = --lines <= 0;
-      let from = beside;
-      if (fresh && !beside) {
-        top.fillStyle = [red, gold, green][Math.floor(chance() * 3)];
-        top.beginPath();
-        for (const [a, b] of [[0, -0.45], [0.45, 0], [0, 0.45], [-0.45, 0]]) top.lineTo(left + size * (0.5 + a), y + size * (0.55 + b));
-        top.fill();
-        from = size * 1.5;
+  if (kind === 'verse') {
+    // Stanzas down the middle, each line begun in colour, and a flourish to end.
+    let y = head + row;
+    const stanza = 4 + Math.floor(chance() * 3);
+    const deep = Math.floor((rows - 4) / (stanza + 1.2));
+    const tint = [red, blue, green][Math.floor(chance() * 3)];
+    for (let s = 0; s < deep; s++, y += row * 1.2)
+      for (let r = 0; r < stanza; r++, y += row) {
+        const long = body * between(0.62, 0.86) - (r % 2 ? size * 3 : 0);
+        const x = wide * 0.16 + (r % 2 ? size * 3 : 0);
+        if (!r) mark(x - size * 1.5, y + size * 0.55, size * 0.42, gold);
+        line(x, y, long, size * 1.08, r ? ink : tint, false);
       }
-      line(left + from, y, (last ? Math.max(from + size * 2, across * between(0.35, 0.85)) : across) - from, size, fresh && r ? red : ink);
+    const end = (y + tall * 0.93) / 2 - row * 0.4;
+    paint((pen, chance) => {
+      const d = dress(pen, inks, chance, wide);
+      const w = Math.min(wide * 0.13, (tall * 0.95 - y) * 0.9);
+      for (const s of [-1, 1]) vine(pen, wide / 2 + s * w * 0.3, end, s > 0 ? 0 : Math.PI, w * 2, w, d, chance, s);
+      flower(pen, wide / 2, end, w * 0.3, d.flowers[0], d, 6);
+    });
+    return stand;
+  }
+
+  const capital = kind === 'border' ? 6 : chance() < 0.72 ? (chance() < 0.5 ? 5 : 4) : 0; // how many lines the initial stands beside
+  const pictured = kind !== 'border' && chance() < 0.42 ? Math.floor(chance() * columns) : -1;
+  const breadth = across * (columns === 1 ? 0.7 : 1);
+  const deep = Math.ceil((breadth * 1.1) / row) + 1;
+  const from = 7 + Math.floor(chance() * Math.max(1, rows - deep - 10));
+  const box = capital * row - size * 0.9;
+  for (let c = 0; c < columns; c++) {
+    const left = start + c * (across + gutter);
+    let fresh = c === 0;
+    let rubric = true;
+    let lines = 5 + Math.floor(chance() * 6);
+    for (let r = 0; r < rows; r++) {
+      if (c === pictured && r >= from && r < from + deep) continue;
+      const y = head + r * row;
+      const beside = !c && r < capital ? box + size * 1.2 : 0;
+      const last = --lines <= 0 || r === rows - 1;
+      let at = beside;
+      if (fresh && !beside) {
+        mark(left + size * 0.5, y + size * 0.55, size * 0.46, [red, blue, green][Math.floor(chance() * 3)]);
+        at = size * 1.6;
+      }
+      const tint = r && fresh && rubric ? red : !r && !c && capital ? red : ink;
+      line(left + at, y, (last ? Math.max(at + size * 4, across * between(0.4, 0.9)) : across) - at, size, tint, !last);
       fresh = last;
-      if (last) lines = 3 + Math.floor(chance() * 6);
+      if (last) {
+        lines = 4 + Math.floor(chance() * 7);
+        rubric = chance() < 0.4;
+      }
     }
   }
 
-  if (capital) {
-    // The painted initial: a gilded square, tendrils, and one great letter.
-    const box = capital * row - size * 1.1;
-    const [l, t] = [margin, head - size * 0.15];
-    const ground = [red, green, green][Math.floor(chance() * 3)];
-    top.fillStyle = ground;
-    top.fillRect(l, t, box, box);
-    top.save();
-    top.beginPath();
-    top.rect(l, t, box, box);
-    top.clip();
-    top.strokeStyle = gold;
-    top.lineWidth = Math.max(0.7, box / 48);
-    for (let i = 0; i < 9; i++) {
-      const [cx, cy, spin, r0] = [l + chance() * box, t + chance() * box, chance() * 7, box * between(0.1, 0.24)];
-      top.beginPath();
-      for (let k = 0; k < 26; k++) top.lineTo(cx + Math.cos(spin + k * 0.36) * r0 * (1 - k / 28), cy + Math.sin(spin + k * 0.36) * r0 * (1 - k / 28));
-      top.stroke();
-    }
-    top.restore();
-    const which = chance(); // painted, so it stays the same letter
-    letter(l + box * 0.31, t + box * 0.25, box * 0.52, ground, which);
-    letter(l + box * 0.29, t + box * 0.24, box * 0.52, paper, which);
-    top.strokeStyle = gold;
-    top.lineWidth = Math.max(1.2, box / 26);
-    top.strokeRect(l, t, box, box);
-  }
+  if (capital || kind !== 'columns')
+    paint((pen, chance) => {
+      const d = dress(pen, inks, chance, wide);
+      const [l, t] = [start, head - size * 0.75];
+      const foot = head + rows * row - size;
+      const bar = (x: number, y: number, w: number, h: number) => {
+        pen.fillStyle = d.gold;
+        pen.fillRect(x, y, w, h);
+        pen.strokeStyle = ink;
+        pen.lineWidth = 0.4;
+        pen.strokeRect(x, y, w, h);
+      };
+      if (kind === 'border') {
+        const w = wide * 0.105;
+        const [x0, x1, y0, y1] = [wide * 0.095, wide * 0.905, tall * 0.135, tall * 0.905];
+        vine(pen, x0, y0 + w * 0.6, Math.PI / 2, y1 - y0 - w * 1.2, w, d, chance, 1);
+        vine(pen, x1, y1 - w * 0.6, -Math.PI / 2, y1 - y0 - w * 1.2, w, d, chance, 1);
+        vine(pen, x0 + w * 0.6, y1, 0, x1 - x0 - w * 1.2, w, d, chance, -1);
+        vine(pen, x1 - w * 0.6, y0, Math.PI, x1 - x0 - w * 1.2, w, d, chance, -1);
+        for (const x of [x0, x1]) for (const y of [y0, y1]) flower(pen, x, y, w * 0.34, d.flowers[0], d, 6);
+        const [il, it, iw, ih] = [x0 + w * 0.62, y0 + w * 0.62, x1 - x0 - w * 1.24, y1 - y0 - w * 1.24];
+        pen.strokeStyle = gild(pen, gold, 0, 0, wide);
+        pen.lineWidth = 1.8;
+        pen.strokeRect(il, it, iw, ih);
+        pen.strokeStyle = ink;
+        pen.lineWidth = 0.4;
+        pen.strokeRect(il + 2.4, it + 2.4, iw - 4.8, ih - 4.8);
+      } else if (kind === 'margin') {
+        const w = wide * 0.155;
+        const x = side === 'left' ? outer - wide * 0.1 - 0.01 * wide : wide - outer + wide * 0.11;
+        vine(pen, x, t, Math.PI / 2, foot - t, w, d, chance, side === 'left' ? 1 : -1);
+      } else {
+        // A gold bar down from the initial, that breaks into leaf.
+        const x = l - wide * 0.05;
+        const long = (foot - t) * (0.45 + chance() * 0.5);
+        bar(x, t, wide * 0.009, long);
+        const w = wide * 0.072;
+        vine(pen, x + wide * 0.0045, t + long, Math.PI / 2, Math.min(w * 1.9, tall * 0.94 - t - long), w, d, chance, 1);
+      }
+      if (capital) initial(pen, l, t, box, inks, d, chance);
+    });
   if (pictured < 0) return stand;
-  picture(margin + pictured * (across + gutter) + (across - breadth) / 2, head + (start - 0.1) * row, breadth, breadth * 1.1, [small, 'engraving']);
+  picture(start + pictured * (across + gutter) + (across - breadth) / 2, head + (from - 0.3) * row, breadth, breadth * 1.1, [small, 'engraving']);
   return stand;
 }
 
