@@ -2,6 +2,13 @@
 // and z away. Lengths are roughly in metres and times in seconds.
 export type Rules = { close: number; room: number; agree: number }; // each 0 to 2, and 1 is a murmuration
 
+// How much each rule counts for, as the page has them in its equations.
+export const weigh = ({ close, room, agree }: Rules) => ({
+  close: close ** 1.5 * 5 - Math.max(0, 1 - close) ** 2 * 3,
+  room: 0.7 + 1.7 * room,
+  agree: agree * 4.2,
+});
+
 const near = 7;
 const speed = 13;
 const cell = 3;
@@ -89,7 +96,7 @@ export class Flock {
     const { p, v, a, friends, found, rules, hawk, count, wide, high, time: t } = this;
     // The roost they circle wanders about the sky.
     const roost = [wide * 0.42 * Math.sin(t * 0.23) + wide * 0.16 * Math.sin(t * 0.61 + 1), high * 0.3 * Math.sin(t * 0.37 + 2) + high * 0.08, 11 * Math.sin(t * 0.29 + 4)];
-    const space = 0.7 + 1.7 * rules.room;
+    const { close: toward, room: space, agree: along } = weigh(rules);
     // Birds that will not agree dart about; birds that do not care for company
     // wander further from it.
     const dart = 1 + 9 * Math.max(0, 1 - rules.agree) ** 2;
@@ -123,7 +130,7 @@ export class Flock {
         }
       }
       const m = n || 1;
-      const [c, g, s] = [(rules.close ** 1.5 * 5 - stray * 3) / m, rules.agree * 4.2, 20];
+      const [c, g, s] = [toward / m, along, 20];
       let ax = mx * c + (n ? wx / m - vx : 0) * g + sx * s;
       let ay = my * c + (n ? wy / m - vy : 0) * g + sy * s;
       let az = mz * c + (n ? wz / m - vz : 0) * g + sz * s;

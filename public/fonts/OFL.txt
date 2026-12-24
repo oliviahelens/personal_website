@@ -95,3 +95,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 im-fell-figures.woff2 holds the figures of IM FELL DW Pica.
 Google Inc.
 It is under the same licence.
+
+stix-math-signs.woff2 holds a few signs of STIX Two Math.
+Copyright 2001-2021 The STIX Fonts Project Authors (https://github.com/stipub/stixfonts)
