@@ -519,6 +519,11 @@ ul.watch-grid {
 .music-grid a.watch:hover .watch-title { text-decoration: underline; }
 .music-grid a.watch[aria-current] .cover { outline: 2px solid var(--accent); outline-offset: 3px; }
 
+/* A hundred of these, so smaller and round to set them apart from records. */
+.music-people { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 1.3rem 1rem; }
+.music-people .cover { border-radius: 50%; }
+.music-people .watch-title { text-align: center; font-size: 0.76rem; }
+
 .music-artist {
   margin-top: 0.15rem;
   font-size: 0.76rem;
