@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import old from '../data/plates.json';
 import sky from '../data/sky.json';
 
 // Real constellations for the book's star charts, flattened about their middles
@@ -37,6 +38,7 @@ const charts = sky.constellations.filter((c) => wanted.includes(c.id)).map((c) =
     .slice(0, 34);
   return { stars: [...stars, ...others], lines: c.lines.flatMap((l) => l.slice(1).map((q, i) => [names.indexOf(String(l[i])), names.indexOf(String(q))])) };
 });
+const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kind, names.map((n) => `/plates/${n}.webp`)]));
 ---
 <Base
   title="Book of Sand — Olivia H. Scharfman"
@@ -44,7 +46,7 @@ const charts = sky.constellations.filter((c) => wanted.includes(c.id)).map((c) =
 >
   <h1>Book of Sand</h1>
 
-  <div class="book" id="book" data-sky={JSON.stringify(charts)}>
+  <div class="book" id="book" data-sky={JSON.stringify(charts)} data-old={JSON.stringify(files)}>
     <button type="button" class="edge left" aria-label="Turn to the first page"></button>
     <div class="spread">
       <canvas class="page left" id="left"></canvas>
@@ -56,12 +58,13 @@ const charts = sky.constellations.filter((c) => wanted.includes(c.id)).map((c) =
     <button type="button" class="edge right" aria-label="Turn to the last page"></button>
   </div>
 
-  <p class="credit">After “The Book of Sand” by Jorge Luis Borges.</p>
+  <p class="credit">After “The Book of Sand” by Jorge Luis Borges. Plates by Maria Sibylla Merian, Dru Drury, Edward Lowe and Ernst Haeckel.</p>
 </Base>
 
 <script>
   import type { Inks } from '../lib/natural';
-  import { grains, page, type Grain, type Spot } from '../lib/sand';
+  import { gather } from '../lib/pictures';
+  import { grains, page, tones, type Grain, type Spot } from '../lib/sand';
 
   type Side = 'left' | 'right';
   const book = document.querySelector<HTMLElement>('#book')!;
@@ -70,6 +73,7 @@ const charts = sky.constellations.filter((c) => wanted.includes(c.id)).map((c) =
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const canvases = { left: document.querySelector<HTMLCanvasElement>('#left')!, right: document.querySelector<HTMLCanvasElement>('#right')! };
   const sky = JSON.parse(book.dataset.sky!);
+  gather(JSON.parse(book.dataset.old!), 6);
   const seed = () => Math.floor(Math.random() * 2 ** 32);
 
   // How far through the book it lies open, between 0 and 1 and never either, so
@@ -98,7 +102,7 @@ const charts = sky.constellations.filter((c) => wanted.includes(c.id)).map((c) =
     const style = getComputedStyle(book);
     const at = (name: string) => style.getPropertyValue(`--${name}`).trim();
     inks = { ink: at('ink'), red: at('red'), gold: at('gold'), green: at('green'), blue: at('blue'), paper: at('paper') };
-    hues = Object.values(inks).map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
+    hues = [...Object.values(inks).map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))), ...tones];
   }
   const write = (canvas: HTMLCanvasElement, side: Side, layout: number) =>
     page(canvas, spread.clientWidth / 2, spread.clientHeight, side, inks, getComputedStyle(book).fontFamily, layout, seed(), sky);
@@ -145,9 +149,8 @@ const charts = sky.constellations.filter((c) => wanted.includes(c.id)).map((c) =
         const curl = (g.curl ?? 0) * Math.sin(done * Math.PI * 2) * (1 - done);
         heaps[g.colour].push(g.x + (g.u - g.x) * e + g.kx * lift - g.ky * curl, g.y + (g.v - g.y) * e + g.ky * lift + g.kx * curl);
       }
-    const colours = Object.values(inks);
     heaps.forEach((heap, c) => {
-      top.fillStyle = colours[c];
+      if (heap.length) top.fillStyle = `rgb(${hues[c].join(' ')})`;
       for (let i = 0; i < heap.length; i += 2) top.fillRect(heap[i], heap[i + 1], size, size);
     });
     const landed = gusts.filter((g) => now >= g.end);

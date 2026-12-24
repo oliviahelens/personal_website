@@ -2,6 +2,7 @@
 // twice: an unknown script, a number that follows from nothing, painted initials,
 // whole-page plates, and engravings.
 import { engrave } from './engraving';
+import { pictures } from './pictures';
 import { natural, small, type Inks, type Plate, type Sky } from './natural';
 const seeded = (seed: number) => () => {
   seed = (seed + 0x6d2b79f5) | 0;
@@ -254,7 +255,18 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
       const made = document.createElement('canvas');
       [made.width, made.height] = [w, h];
       const pen = made.getContext('2d')!;
-      if (kind === 'engraving') pen.drawImage(engrave(w, choose, rgb(ink), { red: rgb(red), gold: rgb(gold), green: rgb(green) }), 0, (h - w) / 2);
+      const old = pictures(layout, from[0] === small, choose);
+      if (old.length) {
+        // From an old book, as large as the space allows.
+        const [cols, rows] = old.length > 1 ? [2, 3] : [1, 1];
+        pen.imageSmoothingQuality = 'high';
+        old.forEach((image, i) => {
+          const [cw, ch] = [w / cols, h / rows];
+          const scale = Math.min(cw / image.width, ch / image.height) * (old.length > 1 ? 0.86 : 0.98);
+          const [iw, ih] = [image.width * scale, image.height * scale];
+          pen.drawImage(image, (i % cols) * cw + (cw - iw) / 2, Math.floor(i / cols) * ch + (ch - ih) / 2, iw, ih);
+        });
+      } else if (kind === 'engraving') pen.drawImage(engrave(w, choose, rgb(ink), { red: rgb(red), gold: rgb(gold), green: rgb(green) }), 0, (h - w) / 2);
       else {
         const plate = kind[Math.floor(choose() * kind.length)];
         const scale = w * 0.49;
@@ -397,6 +409,10 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
 
 // Ink taken apart into grains: where each one lies, and which colour it is.
 export type Grain = { x: number; y: number; colour: number };
+// Six steps of each of red, green and blue, for what the inks do not cover.
+const tone = (v: number) => Math.round(v / 51);
+export const tones = Array.from({ length: 216 }, (_, i) => [Math.floor(i / 36) * 51, (Math.floor(i / 6) % 6) * 51, (i % 6) * 51]);
+
 export function grains(canvas: HTMLCanvasElement, colours: number[][], spacing: number, area: Spot = [0, 0, canvas.width, canvas.height]): Grain[] {
   const [left, top, w, h] = area.map(Math.round);
   if (w < 1 || h < 1) return [];
@@ -407,10 +423,13 @@ export function grains(canvas: HTMLCanvasElement, colours: number[][], spacing: 
       const i = (y * w + x) * 4;
       if (data[i + 3] < 110) continue;
       let [colour, least] = [0, Infinity];
-      colours.forEach((c, n) => {
+      // Mostly one of the book's few inks; a picture may have any colour.
+      for (let n = 0; n < 6; n++) {
+        const c = colours[n];
         const off = Math.abs(c[0] - data[i]) + Math.abs(c[1] - data[i + 1]) + Math.abs(c[2] - data[i + 2]);
         if (off < least) [colour, least] = [n, off];
-      });
+      }
+      if (least > 45) colour = 6 + 36 * tone(data[i]) + 6 * tone(data[i + 1]) + tone(data[i + 2]);
       found.push({ x: left + x, y: top + y, colour });
     }
   return found;
