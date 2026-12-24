@@ -27,7 +27,7 @@ const script = (() => {
 })();
 
 type Random = () => number;
-type Spot = [x: number, y: number, w: number, h: number];
+export type Spot = [x: number, y: number, w: number, h: number];
 export type Inks = { ink: string; red: string; gold: string; green: string; paper: string };
 
 const digits = (chance: Random, n: number) => String(1 + Math.floor(chance() * 9)) + Array.from({ length: n - 1 }, () => Math.floor(chance() * 10)).join('');
@@ -231,7 +231,8 @@ const cut = new Map<string, HTMLCanvasElement>();
 
 // Writes one page. The layout seed says what goes where, and the letter seed only
 // which letters it is in, so the same page can be made to say something else.
-export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side: 'left' | 'right', inks: Inks, font: string, layout: number, letters: number) {
+// Gives back where each letter stands.
+export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side: 'left' | 'right', inks: Inks, font: string, layout: number, letters: number): Spot[] {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   [canvas.width, canvas.height] = [Math.round(wide * dpr), Math.round(tall * dpr)];
   const top = canvas.getContext('2d', { willReadFrequently: true })!;
@@ -261,11 +262,16 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
     }
     top.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
+  const stand: Spot[] = [];
   const line = (x: number, y: number, long: number, size: number, colour: string) => {
     let at = 0;
     while (at < long - size * 0.8) {
       const word = Math.min(1 + Math.floor(chance() * 7), Math.floor((long - at) / (size * 0.92)));
-      for (let i = 0; i < word; i++, at += size * 0.92) letter(x + at, y + (chance() - 0.5) * size * 0.05, size, colour);
+      for (let i = 0; i < word; i++, at += size * 0.92) {
+        const drop = y + (chance() - 0.5) * size * 0.05;
+        letter(x + at, drop, size, colour);
+        stand.push([(x + at - size * 0.15) * dpr, (drop - size * 0.46) * dpr, size * 0.92 * dpr, size * 2.02 * dpr]);
+      }
       at += size * 0.7;
     }
   };
@@ -311,7 +317,7 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
     }
     const wideLine = w * between(0.45, 0.8);
     line(l + (w - wideLine) / 2, tall * 0.9, wideLine, size, ink);
-    return;
+    return stand;
   }
 
   const columns = wide > 230 ? 2 : 1;
@@ -375,8 +381,9 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
     top.lineWidth = Math.max(1.2, box / 26);
     top.strokeRect(l, t, box, box);
   }
-  if (pictured < 0) return;
+  if (pictured < 0) return stand;
   engraving(margin + pictured * (across + gutter) + (across - picture) / 2, head + (start - 0.15) * row, picture);
+  return stand;
 }
 
 // Ink taken apart into grains: where each one lies, and which colour it is.
