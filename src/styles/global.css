@@ -3,8 +3,8 @@
    values are written twice on purpose — once for "OS says dark and nothing
    overrides it", once for "the switch says dark" — because a custom property
    block cannot be shared across a media query boundary. */
-/* Palette. Light is sampled from the Substack, so the two properties read as
-   one site: a warm cream page with dark olive text rather than black on
+/* Palette. Shared with the Substack, so the two properties read as one site: a
+   warm cream page with dark olive text rather than black on
    near-white. Dark inverts that, though only the cream carries over exactly:
    it becomes the text. The page is not the light mode's olive — that colour
    sits at L* 35, a mid-tone, and as a full-bleed field it reads as khaki
@@ -24,28 +24,28 @@
    home page: --accent is the teal-sage between its water and leaves (link
    underlines at rest), --poppy the flowers in her hair (a link under the
    pointer, the current page, the theme knob). Each is set to about 5:1 or better against
-   its own background. The dark theme's text is the lightest cream in the
-   painting, on her dress and in the sky. */
+   its own background. The light theme's page and the dark theme's text are
+   one cream, from the rock beside Mucha's signature. */
 :root {
   --measure: 42rem;
   color-scheme: light;
-  --bg: #fffbec;
+  --bg: #faf2e2;
   --fg: #575336;
-  --muted: #6e6b5a;
-  --rule: #ecdcb6;
+  --muted: #696655;
+  --rule: #e6d2a8;
   --link: #575336;
-  --accent: #457365;
-  --poppy: #b8312e;
+  --accent: #426e60;
+  --poppy: #b42f2c;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
     --bg: #1f1d14;
-    --fg: #f8f0ce;
+    --fg: #faf2e2;
     --muted: #948c71;
     --rule: #3d3424;
-    --link: #f8f0ce;
+    --link: #faf2e2;
     --accent: #8fb3a8;
     --poppy: #e56461;
   }
@@ -54,10 +54,10 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
   --bg: #1f1d14;
-  --fg: #f8f0ce;
+  --fg: #faf2e2;
   --muted: #948c71;
   --rule: #3d3424;
-  --link: #f8f0ce;
+  --link: #faf2e2;
   --accent: #8fb3a8;
   --poppy: #e56461;
 }
