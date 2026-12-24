@@ -1,5 +1,5 @@
 // Which shelf of the bookcase things go on. Books from the Goodreads export
-// land on "Everything else" unless their ID is listed here; favorites and
+// land on "Miscellany" unless their ID is listed here; favorites and
 // current reads come from Goodreads itself.
 
 export const PLAYS = [

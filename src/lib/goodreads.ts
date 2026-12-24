@@ -97,6 +97,6 @@ export function readingShelves(): Shelf[] {
     { label: 'Plays', books: [...read(PLAYS), ...MORE_PLAYS.map(extra)] },
     { label: 'Poetry', books: [...read(POETRY), ...MORE_POETRY.map(extra)] },
     { label: 'Short stories & novelettes', books: [...read(STORIES), ...MORE_STORIES.map(extra)] },
-    { label: 'Everything else', books: take((r) => r.shelf === 'read').sort(byReadDesc) },
+    { label: 'Miscellany', books: take((r) => r.shelf === 'read').sort(byReadDesc) },
   ].filter((s) => s.books.length > 0);
 }
