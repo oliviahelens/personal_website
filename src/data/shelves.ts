@@ -197,6 +197,7 @@ export const SPINE_TITLES: Record<string, string> = {
 // Bindings picked by hand, where the automatic one sits beside its twin.
 export const SPINE_COLOURS: Record<string, string> = {
   'Marjorie Prime': '#93b0b8', // by request; it used to match The Death of Ivan Ilych
+  'Collected Poems': '#ad4537', // The Odyssey, also pale, stands right above
   'The Doors of Perception': '#e2a653',
   'The Doors of Perception & Heaven and Hell': '#2f4c4f',
 };
