@@ -141,7 +141,6 @@ export const musicians: MusicItem[] = [
   { title: 'Boston', spotify: 'artist/29kkCKKGXheHuoO829FxWK', cover: 'https://i.scdn.co/image/139ceddacee8f07f3f1be630ce73a1e9f75fbe5b' },
   { title: 'Skeeter Davis', spotify: 'artist/5b2OzvLaL6nyxw5pbVbSdy', cover: 'https://i.scdn.co/image/7375e39dc37ee788a571353cfeca92c85ba44dc6' },
   { title: 'Cream', spotify: 'artist/74oJ4qxwOZvX6oSsu1DGnw', cover: 'https://i.scdn.co/image/ab676161000051740b10eaed6d94e0c55e0bb80b' },
-  { title: 'Foreigner', spotify: 'artist/6IRouO5mvvfcyxtPDKMYFN', cover: 'https://i.scdn.co/image/ab676161000051748260060276f5df1577d3c55c' },
   { title: 'Fever Ray', spotify: 'artist/5hE6NCoobhyEu6TRSbjOJY', cover: 'https://i.scdn.co/image/ab67616100005174192bd6ab7833349b3b7bf135' },
   { title: 'Portishead', spotify: 'artist/6liAMWkVf5LH7YR9yfFy1Y', cover: 'https://i.scdn.co/image/10052054c06626f6a900e687b20886e462f75568' },
 ];
