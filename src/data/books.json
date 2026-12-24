@@ -525,7 +525,7 @@
   "dateAdded": "2025-03-13",
   "shelf": "read",
   "favorite": false,
-  "cover": "https://m.media-amazon.com/images/S/compressed.photo.goodreads.com/books/1266688328i/982310.jpg"
+  "cover": "/covers/phaedo.jpg"
  },
  {
   "id": "24874361",
@@ -1108,7 +1108,7 @@
   "dateAdded": "2024-12-09",
   "shelf": "read",
   "favorite": true,
-  "cover": "https://covers.openlibrary.org/b/id/15184471-L.jpg"
+  "cover": "/covers/the-waste-land.jpg"
  },
  {
   "id": "8909",
