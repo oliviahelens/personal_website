@@ -552,7 +552,7 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
     opened = true;
     busy();
   };
-  gather(JSON.parse(book.dataset.old!), 12, busy);
+  gather(JSON.parse(book.dataset.old!), 14, busy);
   setTimeout(begin, 1800);
   document.fonts.load('16px Fell', '0').catch(() => {}).then(() => new ResizeObserver(open).observe(spread));
   // The paper changes with the theme, and the inks with it.

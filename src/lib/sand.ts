@@ -3,7 +3,8 @@
 // whole-page plates, and engravings.
 import { count as things, engrave } from './engraving';
 import { flourish, letter, room, type Width } from './hand';
-import { dress, flower, frame, gild, initial, mix, vine, wreath } from './ornament';
+import { mix } from './brush';
+import { dress, flower, frame, gild, initial, vine, wreath } from './ornament';
 import { colours, pictures, sprigs } from './pictures';
 import { count as capitals } from './initials';
 import { unlike, upto } from './unlike';
@@ -396,7 +397,7 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
   if (kind === 'flower') {
     // A few lines in a large hand, and beneath them one flower and what came to it.
     const big = size * 1.32;
-    const few = 5 + Math.floor(chance() * 4);
+    const few = narrow ? 3 + Math.floor(chance() * 3) : 5 + Math.floor(chance() * 4);
     let y = head + big * 0.6;
     for (let r = 0; r < few; r++, y += big * 3.05) {
       const long = body * (r ? between(0.72, 1) : 0.94);
@@ -406,7 +407,7 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
     const floor = tall * 0.935;
     paint((pen, chance) => {
       pen.imageSmoothingQuality = 'high';
-      const [plant, one, two] = sprigs(`${layout} flower`, ['plants', 'creatures', 'creatures']);
+      const [plant, one, two] = sprigs(`${layout} flower`, ['plants', 'creatures', 'creatures'], true);
       if (!plant) return;
       const fit = Math.min((floor - y) / plant.height, (body * 0.72) / plant.width);
       const [w, h] = [plant.width * fit, plant.height * fit];
@@ -491,10 +492,10 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
       if (kind === 'border') {
         const w = wide * 0.105;
         const [x0, x1, y0, y1] = [wide * 0.095, wide * 0.905, tall * 0.135, tall * 0.905];
-        vine(pen, x0, y0 + w * 0.6, Math.PI / 2, y1 - y0 - w * 1.2, w, d, chance, 1);
+        vine(pen, x0, y1 - w * 0.6, -Math.PI / 2, y1 - y0 - w * 1.2, w, d, chance, 1);
         vine(pen, x1, y1 - w * 0.6, -Math.PI / 2, y1 - y0 - w * 1.2, w, d, chance, 1);
         vine(pen, x0 + w * 0.6, y1, 0, x1 - x0 - w * 1.2, w, d, chance, -1);
-        vine(pen, x1 - w * 0.6, y0, Math.PI, x1 - x0 - w * 1.2, w, d, chance, -1);
+        vine(pen, x0 + w * 0.6, y0, 0, x1 - x0 - w * 1.2, w, d, chance, -1);
         for (const x of [x0, x1]) for (const y of [y0, y1]) flower(pen, x, y, w * 0.34, d.flowers[0]);
         const [il, it, iw, ih] = [x0 + w * 0.62, y0 + w * 0.62, x1 - x0 - w * 1.24, y1 - y0 - w * 1.24];
         pen.strokeStyle = gild(pen, gold, 0, 0, wide);
@@ -507,7 +508,7 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
         const w = wide * 0.155;
         const x = side === 'left' ? wide * 0.16 : wide * 0.84;
         const strewn = chance() < 0.6 ? sprigs(`${layout} margin`, ['plants', 'creatures', 'plants', 'creatures', 'plants']) : [];
-        if (strewn.length < 3) vine(pen, x, t, Math.PI / 2, foot - t, w, d, chance, side === 'left' ? 1 : -1);
+        if (strewn.length < 5) vine(pen, x, foot, -Math.PI / 2, foot - t, w, d, chance, side === 'left' ? 1 : -1);
         else {
           // Or the margin is strewn with whatever was picked or caught that day.
           pen.imageSmoothingQuality = 'high';

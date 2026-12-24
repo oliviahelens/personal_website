@@ -1,5 +1,6 @@
 // Great letters to open a page with, in the manner of pen-flourished initials: each
 // swells from a hair to a full stroke and back, and fine lines curl about it.
+import { thicket, type Growth } from './brush';
 type Random = () => number;
 type Pen = CanvasRenderingContext2D;
 type Point = readonly [number, number];
@@ -112,7 +113,7 @@ function tendril(pen: Pen, x: number, y: number, r: number, from: number, spin: 
   pen.fill();
 }
 
-type Style = { letter: string | CanvasGradient; fine: string; second: string; ground?: string | CanvasGradient; edge?: string | CanvasGradient };
+type Style = { letter: string | CanvasGradient; fine: string; second: string; ground?: string | CanvasGradient; edge?: string | CanvasGradient; growth?: Growth };
 // `down` is how far below the letter the longest tail may reach, `up` how far above.
 export function flourished(pen: Pen, l: number, t: number, box: number, down: number, up: number, style: Style, which: number, chance: Random) {
   const hair = Math.max(0.42, box / 130);
@@ -123,6 +124,7 @@ export function flourished(pen: Pen, l: number, t: number, box: number, down: nu
     pen.fillStyle = style.ground;
     pen.fillRect(l, t, box, box);
   }
+  if (style.growth) thicket(pen, l, t, box, style.growth, chance);
   // Fiddleheads, packed as close as they will go in the space the letter leaves.
   pen.strokeStyle = pen.fillStyle = style.fine;
   const m = pen.getTransform();
@@ -134,7 +136,7 @@ export function flourished(pen: Pen, l: number, t: number, box: number, down: nu
     return true;
   };
   const placed: [number, number, number][] = [];
-  for (const [size, tries] of [[0.088, 160], [0.064, 260], [0.044, 420], [0.029, 700], [0.013, 500]]) {
+  if (!style.growth) for (const [size, tries] of [[0.088, 160], [0.064, 260], [0.044, 420], [0.029, 700], [0.013, 500]]) {
     const r = box * size;
     pen.lineWidth = hair * (size > 0.05 ? 1 : 0.85);
     for (let i = 0; i < tries; i++) {
@@ -203,8 +205,18 @@ export function flourished(pen: Pen, l: number, t: number, box: number, down: nu
       tail(t + box * 0.03, -1, up * 0.6, w * 0.8, -w * 0.4, style.second, Math.min(box * 0.04, up * 0.2));
     }
   }
-  pen.fillStyle = style.letter;
-  for (const part of great) pen.fill(part);
+  if (style.growth) {
+    // Raised gold, with a dark line about it.
+    pen.strokeStyle = '#1d1a0c';
+    pen.lineWidth = box * 0.017;
+    for (const part of great) pen.stroke(part);
+  }
+  pen.fillStyle = pen.strokeStyle = style.letter;
+  pen.lineWidth = 0.7; // closes the joins
+  for (const part of great) {
+    pen.fill(part);
+    pen.stroke(part);
+  }
   pen.restore();
 }
 export const count = letters.length;
