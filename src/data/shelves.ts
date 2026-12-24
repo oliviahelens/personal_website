@@ -122,7 +122,6 @@ export const MORE_POETRY: Extra[] = [
   ['The Arrow and the Song', 'Henry Wadsworth Longfellow'],
   ['Little Things', 'Ebenezer Cobham Brewer'],
   ['Let Dogs Delight to Bark and Bite', 'Isaac Watts'],
-  ['He Prayeth Best', 'Samuel Taylor Coleridge'],
   ["Pippa's Song", 'Robert Browning'],
   ['Playing Robinson Crusoe', 'Rudyard Kipling'],
   ['Little White Lily', 'George MacDonald'],
