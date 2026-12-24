@@ -2,6 +2,7 @@
 // twice: an unknown script, a number that follows from nothing, painted initials,
 // whole-page plates, and engravings.
 import { engrave } from './engraving';
+import { natural, small, type Inks, type Plate, type Sky } from './natural';
 const seeded = (seed: number) => () => {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -28,7 +29,6 @@ const script = (() => {
 
 type Random = () => number;
 export type Spot = [x: number, y: number, w: number, h: number];
-export type Inks = { ink: string; red: string; gold: string; green: string; paper: string };
 
 const digits = (chance: Random, n: number) => String(1 + Math.floor(chance() * 9)) + Array.from({ length: n - 1 }, () => Math.floor(chance() * 10)).join('');
 function folio(chance: Random): [string, string] {
@@ -37,7 +37,7 @@ function folio(chance: Random): [string, string] {
 }
 
 // The plates. Each fills a square from -1 to 1, and no two come out the same.
-const plates: ((top: CanvasRenderingContext2D, chance: Random, inks: Inks) => void)[] = [
+const plates: Plate[] = [
   // a rose window: a few strokes, turned about the middle
   (top, chance, { ink, red, gold, green }) => {
     const fold = 6 + Math.floor(chance() * 5) * 2;
@@ -226,13 +226,12 @@ const plates: ((top: CanvasRenderingContext2D, chance: Random, inks: Inks) => vo
   },
 ];
 
-// Engravings take a while to cut, and a page is often written again.
-const cut = new Map<string, HTMLCanvasElement>();
+const kept = new Map<string, HTMLCanvasElement>();
 
 // Writes one page. The layout seed says what goes where, and the letter seed only
 // which letters it is in, so the same page can be made to say something else.
 // Gives back where each letter stands.
-export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side: 'left' | 'right', inks: Inks, font: string, layout: number, letters: number): Spot[] {
+export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side: 'left' | 'right', inks: Inks, font: string, layout: number, letters: number, sky: Sky): Spot[] {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   [canvas.width, canvas.height] = [Math.round(wide * dpr), Math.round(tall * dpr)];
   const top = canvas.getContext('2d', { willReadFrequently: true })!;
@@ -242,13 +241,32 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
   const { ink, red, gold, green, paper } = inks;
   top.lineCap = top.lineJoin = 'round';
   const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  const engraving = (x: number, y: number, across: number) => {
-    const key = `${layout} ${Math.round(across * dpr)} ${ink}`;
-    if (!cut.has(key)) {
-      if (cut.size > 9) cut.delete(cut.keys().next().value!);
-      cut.set(key, engrave(Math.round(across * dpr), seeded(layout + 1), rgb(ink), { red: rgb(red), gold: rgb(gold), green: rgb(green) }));
+  // Pictures are drawn apart and laid in, since they take a while and a page is
+  // often written again. The square in the middle is theirs, and what room is
+  // left above and below it.
+  const picture = (x: number, y: number, across: number, high: number, from: (Plate[] | 'engraving')[]) => {
+    const [w, h] = [across, high].map((v) => Math.round(v * dpr));
+    const key = `${layout} ${w} ${ink} ${paper}`;
+    if (!kept.has(key)) {
+      if (kept.size > 9) kept.delete(kept.keys().next().value!);
+      const choose = seeded(layout + 1);
+      const kind = from[Math.floor(choose() * from.length)];
+      const made = document.createElement('canvas');
+      [made.width, made.height] = [w, h];
+      const pen = made.getContext('2d')!;
+      if (kind === 'engraving') pen.drawImage(engrave(w, choose, rgb(ink), { red: rgb(red), gold: rgb(gold), green: rgb(green) }), 0, (h - w) / 2);
+      else {
+        const plate = kind[Math.floor(choose() * kind.length)];
+        const scale = w * 0.49;
+        pen.lineCap = pen.lineJoin = 'round';
+        pen.translate(w / 2, h / 2);
+        pen.scale(scale, scale);
+        pen.lineWidth = Math.max(0.8, across / 300) * dpr / scale;
+        plate(pen, choose, inks, sky);
+      }
+      kept.set(key, made);
     }
-    top.drawImage(cut.get(key)!, x, y, across, across);
+    top.drawImage(kept.get(key)!, x, y, across, high);
   };
 
   // A broad nib, held at a slant: each letter is a few thin strokes side by side.
@@ -303,18 +321,9 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
       for (const [a, b] of [[0, -4.5], [4.5, 0], [0, 4.5], [-4.5, 0]]) top.lineTo(cx + a, cy + b);
       top.fill();
     }
-    if (chance() < 0.55) {
-      const across = w * 0.93;
-      engraving(l + (w - across) / 2, t + (h - across) / 2, across);
-    } else {
-      const scale = w / 2 - Math.max(9, w * 0.05);
-      top.save();
-      top.translate(l + w / 2, t + h / 2);
-      top.scale(scale, scale);
-      top.lineWidth = Math.max(0.8, wide / 400) / scale;
-      plates[Math.floor(chance() * plates.length)](top, chance, inks);
-      top.restore();
-    }
+    const across = w * 0.93;
+    const high = Math.min(across * 1.24, h - 10);
+    picture(l + (w - across) / 2, t + (h - high) / 2, across, high, [natural, natural, 'engraving', plates]);
     const wideLine = w * between(0.45, 0.8);
     line(l + (w - wideLine) / 2, tall * 0.9, wideLine, size, ink);
     return stand;
@@ -326,8 +335,8 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
   const row = size * 2.1;
   const [head, rows] = [tall * 0.125, Math.floor((tall * 0.8) / row)];
   const pictured = chance() < 0.3 ? Math.floor(chance() * columns) : -1;
-  const picture = across * (columns === 1 ? 0.86 : 1);
-  const deep = Math.ceil(picture / row) + 1;
+  const breadth = across * (columns === 1 ? 0.86 : 1);
+  const deep = Math.ceil((breadth * 1.1) / row) + 1;
   const start = 7 + Math.floor(chance() * (rows - deep - 11));
   const capital = chance() < 0.75 ? 4 : 0; // how many lines the initial stands beside
 
@@ -382,7 +391,7 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
     top.strokeRect(l, t, box, box);
   }
   if (pictured < 0) return stand;
-  engraving(margin + pictured * (across + gutter) + (across - picture) / 2, head + (start - 0.15) * row, picture);
+  picture(margin + pictured * (across + gutter) + (across - breadth) / 2, head + (start - 0.1) * row, breadth, breadth * 1.1, [small, 'engraving']);
   return stand;
 }
 
