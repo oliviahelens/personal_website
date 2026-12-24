@@ -7,19 +7,44 @@ const hat = (name: string, sub: string) => `<msub><mover accent="true"><mi class
 const o = (sign: string) => `<mo stretchy="false">${sign}</mo>`;
 const lead = (sign: string) => `<mo form="infix" lspace="0.22em" rspace="0.22em">${sign}</mo>`;
 const gap = '<mspace width="0.16em"/>';
-const n = (figure: string, rule = '') => `<mn${rule && ` data-live="${rule}"`}>${figure}</mn>`;
+const n = (figure: string) => `<mn>${figure}</mn>`;
+const k = (name: string, sub = '') => (sub ? `<msub><mi>${name}</mi><mn>${sub}</mn></msub>` : `<mi>${name}</mi>`);
 const over = (a: string, b: string) => `<mfrac><mrow>${a}</mrow><mrow>${b}</mrow></mfrac>`;
 const seven = '<msub><mi>N</mi><mi>i</mi></msub>';
 const size = (inside: string) => `<mrow>${o('|')}${inside}${o('|')}</mrow>`;
+const math = (inside: string) => `<math><mrow>${inside}</mrow></math>`;
+const plus = lead('+');
 // In parts, so that it can break on a phone.
 const motion = [
-  over('<mi>d</mi>' + v('v', 'i'), '<mi>d</mi><mi>t</mi>') + lead('='),
-  `<munder><mo largeop="true" movablelimits="false">∑</mo><mrow><mi>j</mi>${o('∈')}${seven}</mrow></munder><mrow><mo form="prefix">(</mo>${over(n('5.0', 'close'), n('7'))}${gap}${v('r', 'ij')}</mrow>`,
-  lead('−') + n('20') + gap + '<mi class="word">max</mi>' + `<mrow><mo>(</mo>${n('0')}<mo separator="true">,</mo>${n('1')}${lead('−')}${over(size(v('r', 'ij')), n('2.4', 'room'))}<mo>)</mo></mrow>` + gap + hat('r', 'ij'),
-  `<mrow>${lead('+')}${over(n('4.2', 'agree'), n('7'))}${gap}${o('(')}${v('v', 'j')}${lead('−')}${v('v', 'i')}${o(')')}<mo form="postfix">)</mo></mrow>`,
-  lead('+') + n('2.4') + gap + o('(') + n('13') + lead('−') + size(v('v', 'i')) + o(')') + gap + hat('v', 'i') + lead('+') + gap + v('f', 'i'),
+  [
+    over('<mi>d</mi>' + v('v', 'i'), '<mi>d</mi><mi>t</mi>') + lead('='),
+    `<munder><mo largeop="true" movablelimits="false">∑</mo><mrow><mi>j</mi>${o('∈')}${seven}</mrow></munder><mrow><mo form="prefix">(</mo>${over(k('c'), n('7'))}${gap}${v('r', 'ij')}</mrow>`,
+    lead('−') + k('s') + gap + '<mi class="word">max</mi>' + `<mrow><mo>(</mo>${n('0')}<mo separator="true">,</mo>${n('1')}${lead('−')}${over(size(v('r', 'ij')), k('l'))}<mo>)</mo></mrow>` + gap + hat('r', 'ij'),
+    `<mrow>${plus}${over(k('a'), n('7'))}${gap}${o('(')}${v('v', 'j')}${lead('−')}${v('v', 'i')}${o(')')}<mo form="postfix">)</mo></mrow>`,
+  ],
+  [
+    plus + k('p') + gap + o('(') + k('u') + lead('−') + size(v('v', 'i')) + o(')') + gap + hat('v', 'i'),
+    plus + v('h', 'i') + plus + v('w', 'i') + plus + gap + v('f', 'i') + plus + v('e', 'i'),
+  ],
 ];
-const math = (inside: string) => `<math><mrow>${inside}</mrow></math>`;
+const is = (name: string, figure: string, rule = '') => name + lead('=') + `<mn${rule && ` data-live="${rule}"`}>${figure}</mn>`;
+const comma = '<mo separator="true">,</mo><mspace width="0.2em"/>';
+const meanings = [
+  [v('x', 'i') + comma + v('v', 'i'), 'position (m) and velocity (m/s) of bird <i>i</i> at time <i>t</i>'],
+  [seven, 'the seven birds nearest to it'],
+  [v('r', 'ij'), `the line from bird <i>i</i> to bird <i>j</i>, ${math(v('x', 'j') + lead('−') + v('x', 'i'))}; its length is ${math(size(v('r', 'ij')))}`],
+  [hat('r', 'ij') + comma + hat('v', 'i'), 'the same directions, with length 1'],
+  [is(k('c'), '5.0', 'close'), 'closeness: the pull towards the seven'],
+  [is(k('l'), '2.4', 'room'), 'elbow room: how near two birds may come before they push apart'],
+  [is(k('s'), '20'), 'the strength of that push'],
+  [is(k('a'), '4.2', 'agree'), 'agreement: how closely a bird matches the velocity of the seven'],
+  [is(k('u'), '13'), 'the speed a bird settles to'],
+  [is(k('p'), '2.4'), 'how quickly it does'],
+  [v('h', 'i'), 'the pull of the roost, stronger with distance'],
+  [v('w', 'i'), 'the wind'],
+  [gap + v('f', 'i'), 'flight from the hawk'],
+  [v('e', 'i'), 'noise'],
+];
 ---
 <Base
   title="Starlings — Olivia H. Scharfman"
@@ -38,10 +63,17 @@ const math = (inside: string) => `<math><mrow>${inside}</mrow></math>`;
   </div>
 
   <div class="sums">
-    <div class="motion" set:html={motion.map(math).join('<wbr>')} />
-    <p>
-      where <Fragment set:html={math(v('r', 'ij') + lead('=') + v('x', 'j') + lead('−') + v('x', 'i'))} />, <Fragment set:html={math(seven)} /> is the seven birds nearest to <Fragment set:html={math('<mi>i</mi>')} />, and <Fragment set:html={math(gap + v('f', 'i'))} /> is the roost, wind, hawk and noise.
-    </p>
+    <div class="motion">
+      {motion.map((line) => <div set:html={line.map(math).join('<wbr>')} />)}
+    </div>
+    <dl>
+      {meanings.map(([sign, meaning]) => (
+        <>
+          <dt set:html={math(sign)} />
+          <dd set:html={meaning} />
+        </>
+      ))}
+    </dl>
     <p>Seven neighbours after <a href="https://arxiv.org/abs/0709.1916">Ballerini et al.</a> (2008).</p>
   </div>
 </Base>
@@ -103,7 +135,10 @@ const math = (inside: string) => `<math><mrow>${inside}</mrow></math>`;
   button:hover { color: var(--fg); border-color: var(--muted); }
   .sums { margin: 2.2rem 0 1.5rem; }
   .sums p { margin: 0 0 0.6rem; }
-  .motion { margin: 0 0 0.9rem; line-height: 3.6; }
+  .motion { margin: 0 0 1.4rem; line-height: 3.6; }
+  .motion div + div { padding-left: 2.6rem; line-height: 2.2; }
+  dl { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr); gap: 0.3rem 1rem; margin: 0 0 1.2rem; }
+  dd { margin: 0; }
   @font-face {
     font-family: 'STIX Signs';
     src: url('/fonts/stix-math-signs.woff2') format('woff2');
@@ -117,6 +152,7 @@ const math = (inside: string) => `<math><mrow>${inside}</mrow></math>`;
   .sums :global(mn) { font-family: 'EB Garamond', serif; font-variant-numeric: lining-nums tabular-nums; }
   .sums :global(mn[data-live]) { color: var(--accent); }
   @media (max-width: 48rem) {
+    .motion div + div { padding-left: 0; }
     label { width: 100%; justify-content: space-between; }
     input { width: 62%; }
     button { margin: 0; }
