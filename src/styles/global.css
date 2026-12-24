@@ -589,6 +589,7 @@ ul.music-people { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); g
   color: var(--muted);
   font-size: 0.75rem;
   line-height: 1.35;
+  text-align: center;
 }
 
 @media (max-width: 36rem) {
