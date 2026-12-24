@@ -2,6 +2,7 @@
 // Books as spines in one bookcase, with a labelled plate per shelf. Each spine is a link to Goodreads; the
 // script below turns a click into pulling the book out to show its cover.
 import type { Shelf } from '../lib/goodreads';
+import { SPINE_TITLES } from '../data/shelves';
 
 interface Props {
   shelves: Shelf[];
@@ -27,7 +28,10 @@ const cases = shelves.map(({ label, books }) => ({ label, spines: books.map((boo
   const h = hash(book.link);
   const rgb = book.spine ?? CLOTH[h % CLOTH.length];
   // Curly quotes turn sideways in vertical text, so spines use straight ones.
-  const short = (book.title.replace(/\s*[(:].*$/, '') || book.title).replace(/[‘’]/g, "'");
+  const short = (SPINE_TITLES[book.title] || book.title.replace(/\s*[(:].*$/, '') || book.title).replace(/[‘’]/g, "'");
+  // Long titles run over two or three lines, on a taller, thicker spine.
+  const lines = short.length <= 18 ? 1 : short.length <= 40 ? 2 : 3;
+  const width = Math.max(1.35 + ((h >>> 4) % 8) * 0.1, lines > 1 ? 0.55 + lines * 0.8 : 0);
   return {
     book,
     short,
@@ -36,8 +40,8 @@ const cases = shelves.map(({ label, books }) => ({ label, spines: books.map((boo
       `--c:rgb(${rgb.join(' ')})`,
       // Whichever of black or white contrasts more with the cover's colour.
       `--ink:${luminance(rgb) > 0.179 ? '#17150d' : '#fffbec'}`,
-      `--w:${(1.35 + ((h >>> 4) % 8) * 0.1).toFixed(2)}rem`,
-      `--h:${80 + ((h >>> 8) % 21)}%`,
+      `--w:${width.toFixed(2)}rem`,
+      `--h:${lines > 1 ? 91 + ((h >>> 8) % 10) : 80 + ((h >>> 8) % 21)}%`,
     ].join(';'),
   };
 }) }));
@@ -222,11 +226,10 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
   .spine span {
     writing-mode: vertical-rl;
     max-height: 100%;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    text-align: center;
+    text-wrap: balance;
     font-size: 0.7rem;
-    line-height: 1.2;
+    line-height: 1.12;
   }
 
   .show-all { display: none; }

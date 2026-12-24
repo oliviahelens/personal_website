@@ -61,3 +61,11 @@ export const MORE_STORIES: Extra[] = [
   ['The Masque of the Red Death', 'Edgar Allan Poe'],
   ['Answer', 'Fredric Brown'],
 ];
+
+// Shorter titles for spines that can't hold the full one, which still shows
+// when the book is pulled out. Keyed by full title.
+export const SPINE_TITLES: Record<string, string> = {
+  'We Can Remember It for you Wholesale and Other Classic Stories': 'We Can Remember It for You Wholesale',
+  'The Declaration of Independence and United States Constitution with Bill of Rights and all Amendments (Annotated)':
+    'The Declaration of Independence & U.S. Constitution',
+};
