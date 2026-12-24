@@ -14,7 +14,7 @@ export const POETRY = [
 
 export const STORIES = [
   '57932409', '55045813', '29864598', '221833155', '24874365', '208438434', '24874358', '25030857',
-  '3946814', '24874361', '36436076', '286957', '6219656', '120555', '4808763', '157076',
+  '3946814', '24874361', '30141182', '286957', '6219656', '120555', '4808763', '157076',
   '899492', '10176119', '23919', '18386', '11012', '60786194', '30212602',
 ];
 
@@ -62,9 +62,10 @@ export const MORE_STORIES: Extra[] = [
   ['Answer', 'Fredric Brown'],
 ];
 
-// Shorter titles for spines that can't hold the full one, which still shows
-// when the book is pulled out. Keyed by full title.
+// Different titles for spines that can't hold the full one, or could be taken
+// for another book. The full title still shows when the book is pulled out. Keyed by full title.
 export const SPINE_TITLES: Record<string, string> = {
+  Ulysses: "Tennyson's Ulysses", // not Joyce's
   'We Can Remember It for you Wholesale and Other Classic Stories': 'We Can Remember It for You Wholesale',
   'The Declaration of Independence and United States Constitution with Bill of Rights and all Amendments (Annotated)':
     'The Declaration of Independence & U.S. Constitution',
