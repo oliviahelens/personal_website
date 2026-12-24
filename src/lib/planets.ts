@@ -1,6 +1,9 @@
 // Where the moon and the planets you can see without a telescope are at any
 // moment, as seen from the earth. Everything here is in degrees, on the same
 // map of the sky as the stars (J2000).
+//
+// The moon is near enough that where you stand shifts it, by up to a degree, so
+// it also needs the point on that map straight over your head.
 
 const rad = Math.PI / 180;
 const cos = (d: number) => Math.cos(d * rad);
@@ -44,8 +47,13 @@ function onSky([x, y, z]: Vector): [number, number] {
   return [(Math.atan2(Y, x) / rad + 360) % 360, Math.atan2(Z, Math.hypot(x, Y)) / rad];
 }
 
-export function wanderers(time: number) {
-  const t = (time / 86_400_000 - 10_957.5) / 36_525; // centuries since 2000
+const arrow = ([ra, dec]: [number, number]): Vector => [cos(dec) * cos(ra), cos(dec) * sin(ra), sin(dec)];
+
+export function wanderers(time: number, overhead: [number, number]) {
+  // Centuries since 2000. The orbits keep perfect time and the turning earth
+  // does not, so clocks drift from them: a minute now, hours in antiquity.
+  const clock = (time / 86_400_000 - 10_957.5) / 36_525;
+  const t = clock + (32 * (clock + 1.8) ** 2 - 20) / 86_400 / 36_525;
   const earth = around('Earth', t);
   const planets = ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'].map((name) => {
     const p = around(name, t);
@@ -63,11 +71,16 @@ export function wanderers(time: number) {
     0.059 * sin(2 * D - 2 * m) + 0.057 * sin(2 * D - M - m) + 0.053 * sin(2 * D + m) + 0.046 * sin(2 * D - M) - 0.041 * sin(M - m);
   const lat = 5.128 * sin(F) + 0.281 * sin(m + F) + 0.278 * sin(m - F) + 0.173 * sin(2 * D - F) + 0.055 * sin(2 * D - m + F) + 0.046 * sin(2 * D - m - F);
   const long2000 = long - (1.396971 + 0.0003086 * t) * t;
+  // How far away it is, in earth radii, and then the step from the earth's
+  // middle to where you stand.
+  const far = (385_001 - 20_905 * cos(m) - 3_699 * cos(2 * D - m) - 2_956 * cos(2 * D) - 570 * cos(2 * m)) / 6_378;
+  const middle = onSky([cos(lat) * cos(long2000), cos(lat) * sin(long2000), sin(lat)]);
+  const [x, y, z] = arrow(middle).map((v, i) => v * far - arrow(overhead)[i]);
   const sunLong = Math.atan2(-earth[1], -earth[0]) / rad;
   return {
     planets,
     sun: onSky([-earth[0], -earth[1], -earth[2]]),
-    moon: onSky([cos(lat) * cos(long2000), cos(lat) * sin(long2000), sin(lat)]),
+    moon: [(Math.atan2(y, x) / rad + 360) % 360, Math.atan2(z, Math.hypot(x, y)) / rad] as [number, number],
     // How far the moon has gone around since it was new: 90 is first quarter, 180 full.
     phase: (((long2000 - sunLong) % 360) + 360) % 360,
   };
