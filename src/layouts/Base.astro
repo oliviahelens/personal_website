@@ -29,6 +29,10 @@ const pages = [
   { href: '/listening', label: 'Listening' },
   { href: '/gallery', label: 'Gallery' },
   { href: '/travels', label: 'Travels' },
+];
+
+// Kept under one heading, which starts open on its own pages.
+const playground = [
   { href: '/fractals', label: 'Fractals' },
   { href: '/life', label: 'Game of Life' },
   { href: '/kaprekar', label: 'Kaprekar' },
@@ -46,7 +50,8 @@ const elsewhere = [
 
 // Phones collapse the nav behind a toggle; label it with the page you are on,
 // so the control says both where you are and what opening it is for.
-const current = [...pages, ...elsewhere].find((l) => isCurrent(l.href));
+const current = [...pages, ...playground, ...elsewhere].find((l) => isCurrent(l.href));
+const playing = playground.some((l) => isCurrent(l.href));
 const menuLabel = current ? current.label : 'Menu';
 ---
 <!doctype html>
@@ -104,6 +109,14 @@ const menuLabel = current ? current.label : 'Menu';
             {pages.map((l) => (
               <a href={l.href} aria-current={isCurrent(l.href) ? 'page' : undefined}>{l.label}</a>
             ))}
+            <details class="playground" open={playing}>
+              <summary>Playground</summary>
+              <div>
+                {playground.map((l) => (
+                  <a href={l.href} aria-current={isCurrent(l.href) ? 'page' : undefined}>{l.label}</a>
+                ))}
+              </div>
+            </details>
             <span class="divider" role="presentation"></span>
             <div class="elsewhere">
               {elsewhere.map((l) => (

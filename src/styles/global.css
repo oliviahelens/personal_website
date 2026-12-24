@@ -193,6 +193,31 @@ body {
 .sidebar .links a:hover { color: var(--poppy); }
 .sidebar .links a[aria-current='page'] { color: var(--poppy); }
 
+.sidebar .playground > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;
+}
+.sidebar .playground > summary::-webkit-details-marker { display: none; }
+.sidebar .playground > summary:hover { color: var(--poppy); }
+.sidebar .playground > summary::after {
+  content: '';
+  border: 0.25rem solid transparent;
+  border-top: 0.29rem solid currentColor;
+  border-bottom: 0;
+  transition: transform 0.15s;
+}
+.sidebar .playground[open] > summary::after { transform: rotate(180deg); }
+.sidebar .playground > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.45rem 0 0 0.9rem;
+}
+
 /* Grouped only for the phone layout; on desktop its links are part of the
    column like the rest. */
 .sidebar .elsewhere { display: contents; }
@@ -248,12 +273,15 @@ main {
     display: grid;
     grid-template-columns: 1fr 1fr;
     column-gap: 1.5rem;
+    align-items: start;
     font-size: 1.08em;
   }
-  .sidebar .links a {
+  .sidebar .links a,
+  .sidebar .playground > summary {
     padding: 0.62rem 0;
     border-bottom: 1px solid var(--rule);
   }
+  .sidebar .playground > div { gap: 0; padding-top: 0; }
   .sidebar .links .divider,
   .sidebar .elsewhere { display: none; }
   .sidebar .links a[aria-current='page'] { border-bottom-color: var(--poppy); }
