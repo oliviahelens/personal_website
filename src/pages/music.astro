@@ -1,0 +1,62 @@
+---
+import Base from '../layouts/Base.astro';
+import MusicGrid from '../components/MusicGrid.astro';
+import { albums, compositions } from '../data/music';
+
+const profile = 'https://open.spotify.com/user/12149517676?si=21244704ac1346a8';
+---
+<Base
+  title="Music — Olivia H. Scharfman"
+  description="Albums and compositions Olivia H. Scharfman loves."
+>
+  <h1>Music</h1>
+
+  <p>Pick a cover to listen here, or find me on <a href={profile}>Spotify</a>.</p>
+
+  <MusicGrid title="Albums" items={albums} kind="album" />
+  <MusicGrid title="Compositions" items={compositions} kind="track" />
+
+  <!-- Empty until something is picked, so Spotify loads nothing before then. -->
+  <div class="music-player" role="region" aria-label="Music player" hidden>
+    <button type="button" aria-label="Close player">&times;</button>
+  </div>
+</Base>
+
+<script>
+  const player = document.querySelector<HTMLElement>('.music-player')!;
+  const close = player.querySelector('button')!;
+  const links = document.querySelectorAll<HTMLAnchorElement>('a[data-play]');
+  let playing: HTMLAnchorElement | null = null;
+
+  const stop = () => {
+    player.querySelector('iframe')?.remove();
+    player.hidden = true;
+    playing?.removeAttribute('aria-current');
+    playing = null;
+  };
+
+  links.forEach((link) =>
+    link.addEventListener('click', (e) => {
+      // Leave open-in-new-tab clicks alone.
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      if (link === playing) return;
+      stop();
+      const frame = document.createElement('iframe');
+      frame.src = `https://open.spotify.com/embed/${link.dataset.play}`;
+      frame.title = `Spotify player: ${link.querySelector('.watch-title')!.textContent}`;
+      frame.height = '152';
+      frame.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+      player.prepend(frame);
+      player.hidden = false;
+      link.setAttribute('aria-current', 'true');
+      playing = link;
+    }),
+  );
+
+  close.addEventListener('click', () => {
+    const from = playing;
+    stop();
+    from?.focus({ preventScroll: true });
+  });
+</script>

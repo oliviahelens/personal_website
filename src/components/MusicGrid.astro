@@ -1,0 +1,35 @@
+---
+import type { MusicItem } from '../data/music';
+
+interface Props {
+  title: string;
+  items: MusicItem[];
+  kind: 'album' | 'track';
+}
+const { title, items, kind } = Astro.props;
+---
+<section class="shelf">
+  <h2>{title}</h2>
+  <ul class="watch-grid music-grid">
+    {items.map((item) => {
+      // A real Spotify link, which the page's script turns into "play here".
+      const Tag = item.spotify ? 'a' : 'div';
+      const link = item.spotify
+        ? { href: `https://open.spotify.com/${kind}/${item.spotify}`, 'data-play': `${kind}/${item.spotify}` }
+        : {};
+      return (
+        <li>
+          <Tag class="watch" {...link}>
+            {item.cover ? (
+              <img class="cover" src={item.cover} alt="" width="300" height="300" loading="lazy" decoding="async" />
+            ) : (
+              <div class="cover cover-fallback" aria-hidden="true">{item.title}</div>
+            )}
+            <span class="watch-title">{item.title}</span>
+            <span class="music-artist">{item.artist}</span>
+          </Tag>
+        </li>
+      );
+    })}
+  </ul>
+</section>
