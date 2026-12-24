@@ -39,12 +39,15 @@ const television = [
 ];
 
 const covers = await fetchCovers(films, television);
+const profile = 'https://letterboxd.com/oliviahelens/';
 ---
 <Base
   title="Watching — Olivia H. Scharfman"
   description="Films and television Olivia H. Scharfman loves."
 >
   <h1>Watching</h1>
+
+  <p>For more, find me on <a href={profile}>Letterboxd</a>.</p>
 
   <section class="shelf">
     <h2>Films</h2>
