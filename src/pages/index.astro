@@ -17,15 +17,6 @@ const posts = await recentPosts(3);
   also do biosecurity talent investment for <a
   href="https://bluedot.org/">BlueDot Impact</a>.</p>
 
-  <section class="recent">
-    <h2>Recent writing</h2>
-    <ul>
-      {posts.map((p) => (
-        <li><a href={p.link}>{p.title}</a> <time datetime={new Date(p.date).toISOString()}>{month(p)}</time></li>
-      ))}
-    </ul>
-  </section>
-
   <figure class="home-art">
     <img src={art.image} srcset={art.srcset} sizes="(max-width: 48rem) 12rem, 13rem"
       width={art.width} height={art.height}
@@ -66,10 +57,25 @@ const posts = await recentPosts(3);
   Critics Circle Award</a>, and originating the role of Sweetheart in
   Will Eno&rsquo;s <a
   href="https://www.ctinsider.com/news/article/a-sweetheart-of-a-role-818779.php"><em>Middletown</em></a>.</p>
+
+  <section class="recent">
+    <h2>Recent writing</h2>
+    <ul>
+      {posts.map((p) => (
+        <li><a href={p.link}>{p.title}</a> <time datetime={new Date(p.date).toISOString()}>{month(p)}</time></li>
+      ))}
+    </ul>
+  </section>
 </Base>
 
 <style>
-  .recent { margin: 2rem 0; }
+  /* Its own section after the bio, clear of the painting. */
+  .recent {
+    clear: both;
+    margin-top: 2.75rem;
+    padding-top: 1.75rem;
+    border-top: 1px solid var(--rule);
+  }
   .recent h2 { margin: 0 0 0.6rem; }
   .recent ul { list-style: none; margin: 0; padding: 0; }
   .recent li {
