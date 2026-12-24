@@ -5,7 +5,9 @@ type Kind = 'plates' | 'creatures';
 const waiting: [Kind, string][] = [];
 const ready: Record<Kind, HTMLCanvasElement[]> = { plates: [], creatures: [] };
 const given = new Map<number, HTMLCanvasElement[]>();
+const raw: [Kind, HTMLImageElement][] = []; // fetched, with the white still on
 let busy = 0;
+let came = () => {};
 
 // They come on white. This takes the white away and leaves the ink, so that they
 // lie on the book's own paper.
@@ -26,7 +28,16 @@ function lift(image: HTMLImageElement) {
   return canvas;
 }
 
-export function gather(list: Record<Kind, string[]>, first: number) {
+// The slow part, one picture at a time, for whenever there is a moment to spare.
+export function clean() {
+  const next = raw.shift();
+  if (next) ready[next[0]].unshift(lift(next[1]));
+  return !!next;
+}
+export const arrived = () => ready.plates.length + ready.creatures.length;
+
+export function gather(list: Record<Kind, string[]>, first: number, then: () => void) {
+  came = then;
   for (const kind of ['plates', 'creatures'] as const) for (const src of list[kind]) waiting.push([kind, src]);
   waiting.sort(() => Math.random() - 0.5);
   more(first);
@@ -40,9 +51,12 @@ export function more(count = 1) {
     busy++;
     image
       .decode()
-      .then(() => ready[kind].unshift(lift(image)))
+      .then(() => raw.push([kind, image]))
       .catch(() => {})
-      .finally(() => busy--);
+      .finally(() => {
+        busy--;
+        came();
+      });
   }
 }
 

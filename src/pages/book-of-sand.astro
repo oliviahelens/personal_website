@@ -63,7 +63,7 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
 
 <script>
   import type { Inks } from '../lib/natural';
-  import { gather } from '../lib/pictures';
+  import { arrived, clean, gather } from '../lib/pictures';
   import { grains, page, tones, type Grain, type Spot } from '../lib/sand';
 
   type Side = 'left' | 'right';
@@ -73,7 +73,6 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const canvases = { left: document.querySelector<HTMLCanvasElement>('#left')!, right: document.querySelector<HTMLCanvasElement>('#right')! };
   const sky = JSON.parse(book.dataset.sky!);
-  gather(JSON.parse(book.dataset.old!), 12);
   const seed = () => Math.floor(Math.random() * 2 ** 32);
 
   // How far through the book it lies open, between 0 and 1 and never either, so
@@ -113,13 +112,71 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
     write(canvas, side, layout);
     return { canvas, layout };
   }
-  // The next two pages are written while nobody is looking, so a turn starts at once.
-  let ahead: Record<Side, ReturnType<typeof fresh>> | null = null;
-  const prepare = () => setTimeout(() => (ahead ??= { left: fresh('left'), right: fresh('right') }), 60);
-  function upcoming() {
-    const pages = ahead ?? { left: fresh('left'), right: fresh('right') };
-    ahead = null;
-    return pages;
+
+  // Several openings are got ready while nothing is moving: what each page says,
+  // what it says when disturbed, and every grain of it. A turn waits for one.
+  type Made = { canvas: HTMLCanvasElement; dust: Grain[]; leaf: Leaf };
+  type Opening = Record<Side, Made>;
+  let openings: Opening[] = [];
+  let passing: Record<Side, HTMLCanvasElement[]> = { left: [], right: [] }; // glimpsed on the way to either end
+  let wanted: (() => void) | null = null;
+  function* make(side: Side): Generator<void, Made> {
+    const { canvas, layout } = fresh(side);
+    yield;
+    const s = spacing(canvas);
+    const dust = grains(canvas, hues, s);
+    yield;
+    const other = document.createElement('canvas');
+    const letters = write(other, side, layout);
+    const across = Math.ceil(other.width / s);
+    const written = new Uint8Array(across * Math.ceil(other.height / s));
+    for (const [x, y, w, h] of letters)
+      for (let j = Math.floor(y / s); j <= (y + h) / s; j++) written.fill(1, j * across + Math.floor(x / s), j * across + Math.ceil((x + w) / s));
+    yield;
+    return { canvas, dust, leaf: { layout, other, letters, written, up: new Set(), gone: new Uint8Array(written.length), loose: 0 } };
+  }
+  function* work(): Generator<void, void> {
+    for (;;) {
+      if (openings.length < 3) {
+        const left = yield* make('left');
+        openings.push({ left, right: yield* make('right') });
+        continue;
+      }
+      const side = (['left', 'right'] as const).find((k) => passing[k].length < 6);
+      if (side) {
+        const { canvas } = fresh(side);
+        yield;
+        const small = document.createElement('canvas');
+        small.className = canvas.className;
+        [small.width, small.height] = [canvas.width >> 1, canvas.height >> 1];
+        small.getContext('2d')!.drawImage(canvas, 0, 0, small.width, small.height);
+        passing[side].push(small);
+      }
+      yield;
+    }
+  }
+  let works = work();
+  let opened = false;
+  let due = 0;
+  const enough = () => openings.length >= 3 && passing.left.length + passing.right.length >= 12;
+  const soon = window.requestIdleCallback ? (f: () => void) => requestIdleCallback(f, { timeout: 200 }) : (f: () => void) => setTimeout(f, 24);
+  function busy() {
+    if (due) return;
+    due = 1;
+    soon(() => {
+      due = 0;
+      // Nothing may interrupt the sand, unless somebody is waiting.
+      if (blowing && !wanted && openings.length) return;
+      const did = !(wanted && opened) && clean();
+      if (!opened && arrived() >= 8) opened = true;
+      if (!did && opened && !enough()) works.next();
+      if (wanted && openings.length) {
+        const go = wanted;
+        wanted = null;
+        go();
+      }
+      if (did || (opened && !enough())) busy();
+    });
   }
   function copy(from: HTMLCanvasElement, to: HTMLCanvasElement) {
     [to.width, to.height] = [from.width, from.height];
@@ -128,27 +185,29 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
   const wipe = (c: HTMLCanvasElement) => c.getContext('2d')!.clearRect(0, 0, c.width, c.height);
 
   // Sand in the air. Every grain knows where it leaves, where it lands and when.
-  type Flight = { x: number; y: number; u: number; v: number; kx: number; ky: number; curl?: number; from: number; long: number; colour: number };
-  type Gust = { flights: Flight[]; end: number; land: () => void };
+  type Flight = { x: number; y: number; u: number; v: number; kx: number; ky: number; curl?: number; from: number; long: number; colour: number; until?: number };
+  type Gust = { flights: Flight[]; end: number; land: () => void; each?: (now: number) => void };
   let gusts: Gust[] = [];
   let blowing = false;
-  const dpr = () => canvases.left.width / (spread.clientWidth / 2 || 1);
-  const spacing = () => Math.max(1, Math.round(1.25 * dpr()));
+  const dpr = (canvas = canvases.left) => canvas.width / (spread.clientWidth / 2 || 1);
+  const spacing = (canvas?: HTMLCanvasElement) => Math.max(1, Math.round(1.25 * dpr(canvas)));
   function blow(now: number) {
     const top = air.getContext('2d')!;
     top.clearRect(0, 0, air.width, air.height);
     const size = spacing() * 1.08;
     const heaps: number[][] = hues.map(() => []);
-    for (const gust of gusts)
+    for (const gust of gusts) {
+      gust.each?.(now);
       for (const g of gust.flights) {
         const t = (now - g.from) / g.long;
-        if (t < 0) continue;
+        if (t < 0 || now > g.until!) continue;
         const done = Math.min(1, t);
         const e = done * done * (3 - 2 * done);
         const lift = 4 * done * (1 - done);
         const curl = (g.curl ?? 0) * Math.sin(done * Math.PI * 2) * (1 - done);
         heaps[g.colour].push(g.x + (g.u - g.x) * e + g.kx * lift - g.ky * curl, g.y + (g.v - g.y) * e + g.ky * lift + g.kx * curl);
       }
+    }
     heaps.forEach((heap, c) => {
       if (heap.length) top.fillStyle = `rgb(${hues[c].join(' ')})`;
       for (let i = 0; i < heap.length; i += 2) top.fillRect(heap[i], heap[i + 1], size, size);
@@ -157,7 +216,10 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
     gusts = gusts.filter((g) => now < g.end);
     landed.forEach((g) => g.land());
     if ((blowing = gusts.length > 0)) requestAnimationFrame(blow);
-    else top.clearRect(0, 0, air.width, air.height);
+    else {
+      top.clearRect(0, 0, air.width, air.height);
+      busy();
+    }
   }
   function loose(gust: Gust) {
     gusts.push(gust);
@@ -165,56 +227,74 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
     blowing = true;
   }
 
-  // New writing arrives on the wind, from the side the page turned from.
+  // New writing arrives on the wind, from the side the page turned from, and
+  // comes into focus strip by strip as the sand settles there.
   const arriving = new Set<Side>();
-  function arrive(side: Side, canvas: HTMLCanvasElement, layout: number, wind: number, after: number) {
+  function arrive(side: Side, { canvas, dust, leaf }: Made, wind: number, after: number) {
     const now = performance.now() + after;
     const shift = side === 'right' ? canvas.width : 0;
-    const k = dpr();
+    const k = dpr(canvas);
     arriving.add(side);
-    let end = now;
-    const flights = grains(canvas, hues, spacing()).map(({ x, y, colour }): Flight => {
+    const flights = dust.map(({ x, y, colour }): Flight => {
       const along = wind > 0 ? x / canvas.width : 1 - x / canvas.width;
-      const from = now + along * 420 + Math.random() * 260;
-      const long = 520 + Math.random() * 520;
-      end = Math.max(end, from + long);
       return {
         x: shift + x - wind * (70 + Math.random() * 230) * k, y: y + (Math.random() - 0.7) * 150 * k, u: shift + x, v: y,
-        kx: 0, ky: (Math.random() - 0.6) * 50 * k, from, long, colour,
+        kx: 0, ky: (Math.random() - 0.6) * 50 * k, from: now + along * 420 + Math.random() * 260, long: 520 + Math.random() * 520, colour,
+        until: now + along * 420 + 1330,
       };
     });
+    const strips = 40;
+    const steps = 9;
+    const shown = new Uint8Array(strips);
+    const each = (time: number) => {
+      const onto = canvases[side];
+      if (time < now + 600) return;
+      if (onto.width !== canvas.width || onto.height !== canvas.height) [onto.width, onto.height] = [canvas.width, canvas.height];
+      const pen = onto.getContext('2d', { willReadFrequently: true })!;
+      for (let i = 0; i < strips; i++) {
+        const along = (wind > 0 ? i + 1 : strips - i) / strips;
+        const step = Math.min(steps, Math.floor(((time - now - along * 420 - 640) / 640) * steps));
+        if (step <= shown[i]) continue;
+        shown[i] = step;
+        const x = Math.round((i / strips) * canvas.width);
+        const w = Math.round(((i + 1) / strips) * canvas.width) - x;
+        pen.clearRect(x, 0, w, canvas.height);
+        pen.globalAlpha = step / steps;
+        pen.drawImage(canvas, x, 0, w, canvas.height, x, 0, w, canvas.height);
+      }
+      pen.globalAlpha = 1;
+    };
     loose({
-      flights, end,
+      flights, each, end: now + 1760,
       land() {
         arriving.delete(side);
-        copy(canvas, canvases[side]);
-        settle(side, layout);
+        lay(side, { canvas, dust, leaf });
       },
     });
   }
-  function settle(side: Side, layout: number) {
-    const other = document.createElement('canvas');
-    const letters = write(other, side, layout);
-    const s = spacing();
-    const across = Math.ceil(other.width / s);
-    const written = new Uint8Array(across * Math.ceil(other.height / s));
-    for (const [x, y, w, h] of letters)
-      for (let j = Math.floor(y / s); j <= (y + h) / s; j++) written.fill(1, j * across + Math.floor(x / s), j * across + Math.ceil((x + w) / s));
-    under[side] = { layout, other, letters, written, up: new Set(), gone: new Uint8Array(written.length), loose: 0 };
-    prepare();
+  function lay(side: Side, { canvas, leaf }: Made) {
+    copy(canvas, canvases[side]);
+    under[side] = leaf;
   }
 
   // Turning toward the right lifts the right-hand page: its back is the new left
   // page, and a new right page lies under it. Toward the left is the mirror.
-  let turning: Animation[] = [];
+  let turning: { leaf: Animation; done: () => void }[] = [];
   function rest() {
-    turning.forEach((t) => t.finish());
-    turning = [];
+    for (const { leaf, done } of turning.splice(0)) {
+      leaf.onfinish = null;
+      done();
+    }
     const all = gusts;
     gusts = [];
     all.forEach((g) => g.land());
   }
   function turn(to: Side, leaves = 1) {
+    if (!openings.length) {
+      wanted = () => turn(to, leaves);
+      busy();
+      return;
+    }
     rest();
     const step = Math.random() * 0.02;
     if (leaves === 1) place = to === 'right' ? place + (1 - place) * step : place * (1 - step);
@@ -222,12 +302,10 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
     else place = to === 'right' ? 1 - (1 - place) * 0.08 : place * 0.08;
     thick();
     const other = to === 'right' ? 'left' : 'right';
-    const next = upcoming();
+    const next = openings.shift()!;
+    busy();
     if (still.matches) {
-      for (const side of ['left', 'right'] as const) {
-        copy(next[side].canvas, canvases[side]);
-        settle(side, next[side].layout);
-      }
+      for (const side of ['left', 'right'] as const) lay(side, next[side]);
       return;
     }
     let front = document.createElement('canvas');
@@ -239,10 +317,10 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
       const leaf = document.createElement('div');
       leaf.className = `leaf ${to}`;
       const final = i === leaves - 1;
-      const back = final ? document.createElement('canvas') : fresh(other).canvas; // the last one's writing is still in the air
+      const back = final ? document.createElement('canvas') : (passing[other].shift() ?? fresh(other).canvas); // the last one's writing is still in the air
       back.className = `page ${other}`;
       leaf.append(front, back);
-      if (!final) front = fresh(to).canvas;
+      if (!final) front = passing[to].shift() ?? fresh(to).canvas;
       leaf.style.zIndex = String(leaves - i);
       spread.append(leaf);
       const turned = leaf.animate(
@@ -251,17 +329,18 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
       );
       // Past the middle, the last to turn lies on top.
       const rise = setTimeout(() => (leaf.style.zIndex = String(leaves + i)), i * 85 + (leaves === 1 ? 375 : 240));
-      turned.onfinish = () => {
+      const done = () => {
         clearTimeout(rise);
         if (final) wipe(canvases[other]);
         else copy(back, canvases[other]);
         leaf.remove();
       };
-      turning.push(turned);
+      turned.onfinish = done;
+      turning.push({ leaf: turned, done });
     }
     const lead = (leaves - 1) * 85;
-    arrive(to, next[to].canvas, next[to].layout, wind, lead + 120);
-    arrive(other, next[other].canvas, next[other].layout, wind, lead + 480);
+    arrive(to, next[to], wind, lead + 120);
+    arrive(other, next[other], wind, lead + 480);
   }
 
   // Brush a page and its writing runs like sand, and settles as other words. It
@@ -277,7 +356,7 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
     const pace = Math.hypot(dx, dy);
     if (still.matches || pace < 2 || pace > 160) return;
     const side: Side = px < r.width / 2 ? 'left' : 'right';
-    if (arriving.has(side) || turning.some((t) => t.playState === 'running')) return;
+    if (arriving.has(side) || turning.some((t) => t.leaf.playState === 'running')) return;
     const steps = Math.ceil(pace / 14);
     for (let i = 1; i <= steps; i++) puff(side, from[0] + (dx * i) / steps - (side === 'right' ? r.width / 2 : 0), from[1] + (dy * i) / steps, dx, dy);
   }
@@ -405,18 +484,28 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
     wide = spread.clientWidth;
     rest();
     mixInks();
-    ahead = null;
-    for (const side of ['left', 'right'] as const) {
-      const { canvas, layout } = fresh(side);
-      if (side === 'left') [air.width, air.height] = [canvas.width * 2, canvas.height];
-      canvases[side].width = canvas.width;
-      canvases[side].height = canvas.height;
-      if (still.matches) {
-        copy(canvas, canvases[side]);
-        settle(side, layout);
-      } else arrive(side, canvas, layout, 1, side === 'left' ? 100 : 350);
-    }
+    openings = [];
+    passing = { left: [], right: [] };
+    works = work();
+    wanted = () => {
+      const { left, right } = openings.shift()!;
+      [air.width, air.height] = [left.canvas.width * 2, left.canvas.height];
+      for (const [side, made] of [['left', left], ['right', right]] as const) {
+        [canvases[side].width, canvases[side].height] = [made.canvas.width, made.canvas.height];
+        if (still.matches) lay(side, made);
+        else arrive(side, made, 1, side === 'left' ? 100 : 350);
+      }
+    };
+    busy();
   }
+  // It opens once the first pictures are in, or soon after if they are slow.
+  const begin = () => {
+    if (opened) return;
+    opened = true;
+    busy();
+  };
+  gather(JSON.parse(book.dataset.old!), 12, busy);
+  setTimeout(begin, 1800);
   document.fonts.load('16px Fell', '0').catch(() => {}).then(() => new ResizeObserver(open).observe(spread));
   // The paper changes with the theme, and the inks with it.
   const redo = () => {

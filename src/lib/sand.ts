@@ -249,7 +249,7 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
     const [w, h] = [across, high].map((v) => Math.round(v * dpr));
     const key = `${layout} ${w} ${ink} ${paper}`;
     if (!kept.has(key)) {
-      if (kept.size > 9) kept.delete(kept.keys().next().value!);
+      if (kept.size > 14) kept.delete(kept.keys().next().value!);
       const choose = seeded(layout + 1);
       const kind = from[Math.floor(choose() * from.length)];
       const made = document.createElement('canvas');
