@@ -1,0 +1,51 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Page not found — Olivia H. Scharfman" description="There is no page at this address.">
+  <h1>Page not found</h1>
+
+  <p>There’s no page at this address. Try the <a href="/">home page</a> or the <a href="/reading">full bookcase</a>.</p>
+
+  <div class="shelf" aria-hidden="true"><span class="book"><span>404</span></span></div>
+</Base>
+
+<style>
+  /* One shelf of the Reading page's bookcase, with a single book slumped
+     against the side. */
+  .shelf {
+    --wood: #8a6a52;
+    --wood-dark: #56453a;
+    --lean: 14deg;
+    height: 13rem;
+    margin: 2rem 0;
+    display: flex;
+    align-items: flex-end;
+    border: solid var(--wood);
+    border-width: 0.7rem 0.7rem 0.8rem;
+    border-radius: 3px;
+    background: linear-gradient(#bcd0c0, #f0d9a8);
+    box-shadow: inset 0 0.25rem var(--wood-dark);
+  }
+  :global(:root[data-theme='dark']) .shelf { --wood: #56453a; --wood-dark: #33271f; background: linear-gradient(#22312f, #40331f); }
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme='light'])) .shelf { --wood: #56453a; --wood-dark: #33271f; background: linear-gradient(#22312f, #40331f); }
+  }
+  .book {
+    --tall: 9.2rem;
+    width: 2.2rem;
+    height: var(--tall);
+    /* Its top corner just touches the side. */
+    margin-left: calc(var(--tall) * sin(var(--lean)));
+    transform: rotate(calc(-1 * var(--lean)));
+    transform-origin: 0 100%;
+    display: grid;
+    place-items: center;
+    border-radius: 2px 2px 0 0;
+    border-block: 0.3rem double #fffbec;
+    background:
+      linear-gradient(90deg, rgb(0 0 0 / 0.28), rgb(255 255 255 / 0.14) 22%, transparent 55%, rgb(0 0 0 / 0.25)),
+      #ad4537;
+    color: #fffbec;
+  }
+  .book span { writing-mode: vertical-rl; letter-spacing: 0.08em; }
+</style>

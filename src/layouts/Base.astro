@@ -6,9 +6,16 @@ import ThemeToggle from '../components/ThemeToggle.astro';
 interface Props {
   title: string;
   description?: string;
+  /** Picture for shared links, 1200x630, in public/og. */
+  card?: { src: string; alt: string };
 }
 
-const { title, description } = Astro.props;
+const {
+  title,
+  description,
+  card = { src: '/og/home.jpg', alt: "Olivia H. Scharfman, beside Alphonse Mucha's Summer" },
+} = Astro.props;
+const cardUrl = new URL(card.src, Astro.site).toString();
 const canonical = new URL(Astro.url.pathname, Astro.site).toString();
 
 const path = Astro.url.pathname.replace(/\/+$/, '') || '/';
@@ -66,7 +73,12 @@ const menuLabel = current ? current.label : 'Menu';
     <meta property="og:title" content={title} />
     <meta property="og:url" content={canonical} />
     {description && <meta property="og:description" content={description} />}
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:site_name" content="Olivia H. Scharfman" />
+    <meta property="og:image" content={cardUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={card.alt} />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:site" content="@OliviaHelenS" />
     <Analytics />
   </head>
