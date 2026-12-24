@@ -2,6 +2,7 @@
 // Books as spines in one bookcase, with a labelled plate per shelf. Each spine is a link to Goodreads; the
 // script below turns a click into pulling the book out to show its cover.
 import type { Shelf } from '../lib/goodreads';
+import { QUOTES } from '../data/quotes';
 import { PLAYED, SPINE_COLOURS, SPINE_TITLES } from '../data/shelves';
 
 interface Props {
@@ -88,6 +89,7 @@ const cases = shelves.map(({ label, books }) => { const used: RGB[] = []; return
     short,
     // By shelf, so that only the plays count, not the novels of the same name.
     played: label === 'Plays' ? PLAYED[short] : undefined,
+    quotes: QUOTES[book.link.split('/').pop()!],
     banded: h % 3 === 0,
     style: [
       `--c:rgb(${rgb.join(' ')})`,
@@ -109,16 +111,17 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
     <section>
       <h2><span>{label}</span></h2>
       <ul class="case" role="list">
-        {spines.map(({ book, short, played, banded, style }) => (
+        {spines.map(({ book, short, played, quotes, banded, style }) => (
           <li style={style}>
             <a
               class:list={['spine', { banded, played }]}
               href={book.link}
-              title={book.title}
+              title={quotes ? undefined : book.title}
               aria-label={`${book.title}${book.author ? ` by ${book.author}` : ''}${played ? `. ${played}` : ''}`}
               data-title={book.title}
               data-author={book.author}
               data-played={played}
+              data-quotes={quotes && JSON.stringify(quotes)}
               data-cover={book.cover || undefined}
               data-stars={book.rating > 0 ? stars(book.rating) : undefined}
             ><span>{short}</span></a>
@@ -131,6 +134,8 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
     </section>
   ))}
 
+  <div class="tip" id="quote-tip" role="tooltip" hidden><p></p><p class="from"></p></div>
+
   <dialog class="pulled" aria-labelledby="pulled-title">
     <img alt="" />
     <div>
@@ -138,6 +143,7 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
       <p class="by"></p>
       <p class="stars"></p>
       <p class="part"></p>
+      <div class="quotes"></div>
       <p><a>See it on Goodreads</a></p>
       <form method="dialog"><button>Put it back</button></form>
     </div>
@@ -147,6 +153,38 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
 <script>
   const dialog = document.querySelector<HTMLDialogElement>('.pulled')!;
   const part = <T extends HTMLElement>(s: string) => dialog.querySelector<T>(s)!;
+
+  const quotesOf = (spine: HTMLElement): string[] => JSON.parse(spine.dataset.quotes ?? '[]');
+
+  // Pointing at a favorite, or tabbing to it, shows a line from it: a different
+  // one each time, for books with a few.
+  const tip = document.querySelector<HTMLElement>('.tip')!;
+  const hideTip = () => { tip.hidden = true; };
+  document.querySelectorAll<HTMLElement>('.spine[data-quotes]').forEach((spine) => {
+    const quotes = quotesOf(spine);
+    let turn = 0;
+    const show = () => {
+      const [quote, from] = tip.children;
+      quote.textContent = quotes[turn++ % quotes.length];
+      from.textContent = (spine.dataset.title ?? '').replace(/ \(.*$/, '');
+      tip.hidden = false;
+      // Centred over the spine, kept on screen, and under it if there's no room above.
+      const at = spine.getBoundingClientRect();
+      const { offsetWidth: w, offsetHeight: h } = tip;
+      const x = Math.max(8, Math.min(at.left + at.width / 2 - w / 2, document.documentElement.clientWidth - w - 8));
+      const above = at.top - h - 18;
+      tip.style.left = `${x}px`;
+      tip.style.top = `${above >= 8 ? above : at.bottom + 14}px`;
+    };
+    spine.setAttribute('aria-describedby', 'quote-tip');
+    spine.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') show(); });
+    spine.addEventListener('pointerleave', hideTip);
+    spine.addEventListener('focus', () => { if (spine.matches(':focus-visible')) show(); });
+    spine.addEventListener('blur', hideTip);
+    spine.addEventListener('click', hideTip);
+  });
+  addEventListener('scroll', hideTip, { passive: true });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
 
   document.querySelectorAll<HTMLAnchorElement>('.spine').forEach((spine) =>
     spine.addEventListener('click', (e) => {
@@ -161,6 +199,9 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
       part('.by').textContent = author ?? '';
       part('.part').textContent = played ?? '';
       part('.part').hidden = !played;
+      part('.quotes').replaceChildren(
+        ...quotesOf(spine).map((q) => Object.assign(document.createElement('blockquote'), { textContent: q })),
+      );
       const rating = part('.stars');
       rating.textContent = stars ?? '';
       rating.hidden = !stars;
@@ -373,6 +414,22 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
     line-height: 1.12;
   }
 
+  .tip {
+    position: fixed;
+    z-index: 5;
+    width: max-content;
+    max-width: min(21rem, calc(100vw - 1rem));
+    padding: 0.7rem 0.95rem;
+    border: 1px solid #a17e55;
+    border-radius: 3px;
+    background: var(--bg);
+    color: var(--fg);
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.3);
+    pointer-events: none;
+  }
+  .tip p { margin: 0; font-style: italic; font-size: 0.95rem; line-height: 1.4; white-space: pre-line; text-wrap: pretty; }
+  .tip .from { margin-top: 0.3rem; color: var(--muted); font-style: normal; font-size: 0.8rem; }
+
   .show-all { display: none; }
   @media (max-width: 30rem) {
     .folded { max-height: calc(2 * var(--row)); overflow: hidden; }
@@ -403,6 +460,16 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
   .pulled h3 { margin: 0; font-size: 1.1rem; line-height: 1.3; }
   .pulled p { margin: 0.4rem 0; font-size: 0.88rem; }
   .pulled .by, .pulled .stars { color: var(--muted); }
+  .pulled :global(blockquote) {
+    margin: 0.7rem 0;
+    padding: 0;
+    border: 0;
+    color: inherit;
+    font-size: 0.95rem;
+    font-style: italic;
+    line-height: 1.4;
+    white-space: pre-line;
+  }
   .pulled button {
     margin-top: 0.6rem;
     padding: 0.3rem 0.7rem;
