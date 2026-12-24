@@ -1,0 +1,384 @@
+---
+import Base from '../layouts/Base.astro';
+
+// Every place comes with its time zone, so the clock reads as it does there.
+const places = [
+  { name: 'New York', lat: 40.7, lon: -74, zone: 'America/New_York' },
+  { name: 'San Francisco', lat: 37.8, lon: -122.4, zone: 'America/Los_Angeles' },
+  { name: 'Reykjavík', lat: 64.1, lon: -21.9, zone: 'Atlantic/Reykjavik' },
+  { name: 'London', lat: 51.5, lon: -0.1, zone: 'Europe/London' },
+  { name: 'Kigali', lat: -1.9, lon: 30.1, zone: 'Africa/Kigali' },
+  { name: 'Singapore', lat: 1.4, lon: 103.8, zone: 'Asia/Singapore' },
+  { name: 'Auckland', lat: -36.8, lon: 174.8, zone: 'Pacific/Auckland' },
+  { name: 'The North Pole', lat: 90, lon: 0, zone: 'UTC' },
+];
+---
+<Base
+  title="The Night Sky — Olivia H. Scharfman"
+  description="A star wheel: turn the sky by hand and see which constellations are up, anywhere on Earth."
+>
+  <h1>The Night Sky</h1>
+
+  <p class="how">Turn the sky to move through the night. Tap a constellation for its stars.</p>
+
+  <div class="sky">
+    <canvas id="sky" role="img" aria-label="A round map of the night sky, with the constellations drawn in"></canvas>
+    <p class="picked" aria-live="polite"></p>
+    <p class="when"></p>
+    <div class="controls">
+      <label>From
+        <select id="place">
+          {places.map((p) => <option value={JSON.stringify(p)}>{p.name}</option>)}
+          <option value="here">Where I am</option>
+        </select>
+      </label>
+      <span class="group">
+        <button type="button" data-step="-1">&minus; 1 hour</button>
+        <button type="button" data-step="1">+ 1 hour</button>
+      </span>
+      <span class="group">
+        <button type="button" data-months="-1">&minus; 1 month</button>
+        <button type="button" data-months="1">+ 1 month</button>
+      </span>
+      <button type="button" id="tonight">Tonight</button>
+      <label><input type="checkbox" id="names" checked /> Names</label>
+    </div>
+  </div>
+</Base>
+
+<script>
+  // Stars, lines and names from d3-celestial by Olaf Frohn (BSD, see
+  // src/data/sky-LICENSE.txt), down to magnitude 5.5: about what the eye can see.
+  import sky from '../data/sky.json';
+
+  type Place = { name: string; lat: number; lon: number; zone: string };
+  type Point = [number, number];
+
+  const canvas = document.querySelector<HTMLCanvasElement>('#sky')!;
+  const ctx = canvas.getContext('2d')!;
+  const select = document.querySelector<HTMLSelectElement>('#place')!;
+  const names = document.querySelector<HTMLInputElement>('#names')!;
+  const pickedText = document.querySelector('.picked')!;
+  const whenText = document.querySelector('.when')!;
+
+  const HOUR = 3_600_000;
+  const SIDEREAL = 23.9345 * HOUR; // one full turn of the sky
+  const rad = Math.PI / 180;
+  let place: Place = JSON.parse(select.value);
+  let time = ninePm();
+  let picked = '';
+  let size = 0;
+
+  // How far the clocks of the chosen place are from UTC at a given moment.
+  function offset(at: number) {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: place.zone, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23',
+    }).formatToParts(at);
+    const [year, month, day, hour, minute] = ['year', 'month', 'day', 'hour', 'minute']
+      .map((type) => Number(parts.find((p) => p.type === type)!.value));
+    return Date.UTC(year, month - 1, day, hour, minute) - Math.floor(at / 60_000) * 60_000;
+  }
+  // Changes the date or the clock as someone standing there would read it.
+  function local(at: number, change: (clock: Date) => void) {
+    const clock = new Date(at + offset(at));
+    change(clock);
+    return clock.getTime() - offset(clock.getTime() - offset(at));
+  }
+  // Nine in the evening, today.
+  function ninePm() {
+    return local(Date.now(), (clock) => clock.setUTCHours(21, 0, 0, 0));
+  }
+  // The same day of another month, or its last day if it is shorter.
+  function months(by: number) {
+    return local(time, (clock) => {
+      const day = clock.getUTCDate();
+      clock.setUTCMonth(clock.getUTCMonth() + by);
+      if (clock.getUTCDate() !== day) clock.setUTCDate(0);
+    });
+  }
+
+  // Where a point on the sky falls on the wheel: straight up in the middle, the
+  // horizon around the edge, and east on the left, as it is when you look up.
+  // Points under the horizon land outside the wheel.
+  let turn = 0;
+  let sinLat = 0;
+  let cosLat = 1;
+  const radius = () => size / 2 - 26;
+  function put(ra: number, dec: number): Point {
+    const h = turn - ra * rad;
+    const sinDec = Math.sin(dec * rad);
+    const cosDec = Math.cos(dec * rad);
+    const up = sinDec * sinLat + cosDec * cosLat * Math.cos(h);
+    const east = -cosDec * Math.sin(h);
+    const north = sinDec * cosLat - cosDec * Math.cos(h) * sinLat;
+    const k = radius() / Math.max(1 + up, 1e-6);
+    return [size / 2 - east * k, size / 2 - north * k];
+  }
+  const inside = ([x, y]: Point, by = 0) => Math.hypot(x - size / 2, y - size / 2) < radius() - by;
+
+  function aim() {
+    const days = time / 86_400_000 - 10_957.5; // since noon on 1 January 2000
+    turn = (280.46061837 + 360.98564736629 * days + place.lon) * rad;
+    sinLat = Math.sin(place.lat * rad);
+    cosLat = Math.cos(place.lat * rad);
+  }
+
+  function draw() {
+    if (!size) return;
+    aim();
+    const c = size / 2;
+    const r = radius();
+    const font = getComputedStyle(document.body).fontFamily;
+    const small = size < 480;
+    ctx.clearRect(0, 0, size, size);
+
+    // The bronze rim, with the points of the compass.
+    ctx.fillStyle = '#a17e55';
+    ctx.beginPath();
+    ctx.arc(c, c, r + 25, 0, 7);
+    ctx.fill();
+    ctx.strokeStyle = '#fffbec';
+    ctx.lineWidth = 1;
+    for (const at of [3, 22]) {
+      ctx.beginPath();
+      ctx.arc(c, c, r + at, 0, 7);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 72; i++) {
+      if (i % 18 === 0) continue;
+      const a = i * 5 * rad;
+      const from = i % 9 === 0 ? 8 : 15;
+      ctx.beginPath();
+      ctx.moveTo(c + Math.cos(a) * (r + from), c + Math.sin(a) * (r + from));
+      ctx.lineTo(c + Math.cos(a) * (r + 19), c + Math.sin(a) * (r + 19));
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#fffbec';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `600 16px ${font}`;
+    for (const [letter, x, y] of [['N', 0, -1], ['E', -1, 0], ['S', 0, 1], ['W', 1, 0]] as const)
+      ctx.fillText(letter, c + x * (r + 12.5), c + y * (r + 12.5) + 1);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(c, c, r, 0, 7);
+    ctx.clip();
+    const night = ctx.createRadialGradient(c, c, 0, c, c, r);
+    night.addColorStop(0, '#16282d');
+    night.addColorStop(0.75, '#20393d');
+    night.addColorStop(1, '#3a5a59');
+    ctx.fillStyle = night;
+    ctx.fillRect(0, 0, size, size);
+
+    for (const con of [...sky.constellations].sort((a, b) => Number(a.id === picked) - Number(b.id === picked))) {
+      const on = con.id === picked;
+      ctx.strokeStyle = on ? '#e9a39a' : 'rgba(188, 208, 192, 0.38)';
+      ctx.lineWidth = on ? 1.8 : 1;
+      ctx.beginPath();
+      for (const line of con.lines) {
+        let last: Point | null = null;
+        for (const [ra, dec] of line) {
+          const p = put(ra, dec);
+          if (last && (inside(p) || inside(last))) {
+            ctx.moveTo(...last);
+            ctx.lineTo(...p);
+          }
+          last = p;
+        }
+      }
+      ctx.stroke();
+    }
+
+    const scale = Math.max(0.72, Math.min(1.1, size / 640));
+    for (let i = 0; i < sky.stars.length; i += 4) {
+      const p = put(sky.stars[i] / 100, sky.stars[i + 1] / 100);
+      if (!inside(p)) continue;
+      const mag = sky.stars[i + 2] / 10;
+      const colour = sky.stars[i + 3] / 10;
+      ctx.globalAlpha = Math.min(1, 1.15 - mag * 0.13);
+      ctx.fillStyle = colour < 0.1 ? '#d5e6f2' : colour > 1.2 ? '#f5c48f' : '#fff6dc';
+      ctx.beginPath();
+      ctx.arc(...p, Math.max(0.5, 3.5 - mag * 0.56) * scale, 0, 7);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Names, brightest first, skipping any that would collide.
+    const taken: [number, number, number, number][] = [];
+    const label = (text: string, [x, y]: Point) => {
+      const w = ctx.measureText(text).width / 2 + 3;
+      const box: [number, number, number, number] = [x - w, y - 9, x + w, y + 9];
+      const fits = inside([box[0], y], 4) && inside([box[2], y], 4);
+      if (!fits || taken.some((t) => t[0] < box[2] && t[2] > box[0] && t[1] < box[3] && t[3] > box[1])) return;
+      taken.push(box);
+      ctx.fillText(text, x, y);
+    };
+    const chosen = sky.constellations.find((con) => con.id === picked);
+    if (chosen) {
+      ctx.font = `${small ? 12 : 14}px ${font}`;
+      ctx.fillStyle = '#fff6dc';
+      for (const [name, con, ra, dec] of sky.named as [string, string, number, number][])
+        if (con === picked) {
+          const [x, y] = put(ra, dec);
+          label(name, [x, y - 13]);
+        }
+    }
+    if (names.checked) {
+      ctx.font = `${small ? 12 : 14}px ${font}`;
+      ctx.fillStyle = 'rgba(240, 217, 168, 0.85)';
+      for (const rank of small ? [1] : [1, 2])
+        for (const con of sky.constellations)
+          if (con.rank === rank && con.id !== picked) label(con.name, put(con.at[0], con.at[1]));
+    }
+    ctx.restore();
+
+    pickedText.textContent = chosen ? chosen.name + (chosen.en ? `, ${chosen.en}` : '') : '';
+    whenText.textContent = new Date(time).toLocaleString('en-US', {
+      timeZone: place.zone, month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
+    });
+  }
+
+  // The constellation whose lines pass nearest to a point, if any are close.
+  function nearest(x: number, y: number) {
+    let best = 26;
+    let id = '';
+    for (const con of sky.constellations)
+      for (const line of con.lines)
+        for (let i = 1; i < line.length; i++) {
+          const a = put(line[i - 1][0], line[i - 1][1]);
+          const b = put(line[i][0], line[i][1]);
+          if (!inside(a) && !inside(b)) continue;
+          const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+          const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+          const d = Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy);
+          if (d < best) [best, id] = [d, con.id];
+        }
+    return id;
+  }
+
+  // The sky wheels around the pole, so dragging does too: counterclockwise is
+  // later in the north, clockwise is later in the south.
+  const angle = (e: PointerEvent) => {
+    const box = canvas.getBoundingClientRect();
+    const south = place.lat < 0;
+    const [px, py] = put(0, south ? -90 : 90);
+    return (Math.atan2(e.clientY - box.top - py, e.clientX - box.left - px) * (south ? 1 : -1));
+  };
+  let held: { angle: number; x: number; y: number; moved: boolean } | null = null;
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    held = { angle: angle(e), x: e.clientX, y: e.clientY, moved: false };
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!held) return;
+    if (!held.moved && Math.hypot(e.clientX - held.x, e.clientY - held.y) < 6) return;
+    held.moved = true;
+    const now = angle(e);
+    const by = Math.atan2(Math.sin(now - held.angle), Math.cos(now - held.angle));
+    held.angle = now;
+    time += (by / (2 * Math.PI)) * SIDEREAL;
+    draw();
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    if (held && !held.moved) {
+      const box = canvas.getBoundingClientRect();
+      const id = nearest(e.clientX - box.left, e.clientY - box.top);
+      picked = id === picked ? '' : id;
+      draw();
+    }
+    held = null;
+  });
+  canvas.addEventListener('pointercancel', () => (held = null));
+
+  document.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((button) =>
+    button.addEventListener('click', () => {
+      time += Number(button.dataset.step) * HOUR;
+      draw();
+    }),
+  );
+  document.querySelectorAll<HTMLButtonElement>('[data-months]').forEach((button) =>
+    button.addEventListener('click', () => {
+      time = months(Number(button.dataset.months));
+      draw();
+    }),
+  );
+  document.querySelector('#tonight')!.addEventListener('click', () => {
+    time = ninePm();
+    draw();
+  });
+  names.addEventListener('change', draw);
+
+  // "Where I am" asks the browser, and the answer never leaves the page.
+  let before = select.value;
+  const go = (to: Place) => {
+    place = to;
+    time = ninePm();
+    before = select.value;
+    draw();
+  };
+  select.addEventListener('change', () => {
+    if (select.value !== 'here') return go(JSON.parse(select.value));
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => go({ name: 'here', lat: coords.latitude, lon: coords.longitude, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+      () => (select.value = before),
+    );
+  });
+
+  new ResizeObserver(() => {
+    size = canvas.clientWidth;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = canvas.height = Math.round(size * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }).observe(canvas);
+  document.fonts.ready.then(draw);
+</script>
+
+<style>
+  .how { margin-bottom: 1.5rem; }
+
+  #sky {
+    display: block;
+    width: 100%;
+    max-width: 40rem;
+    aspect-ratio: 1;
+    margin: 0 auto;
+    border-radius: 50%;
+    cursor: grab;
+    touch-action: none;
+  }
+  #sky:active { cursor: grabbing; }
+  @media (max-width: 48rem) {
+    #sky { width: calc(100% + 1.6rem); margin-inline: -0.8rem; }
+  }
+
+  .picked, .when { margin: 0; text-align: center; }
+  .picked { min-height: 1.6em; margin-top: 0.8rem; font-size: 1.25rem; font-weight: 600; }
+  .when { color: var(--muted); font-size: 0.95rem; }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem 0.9rem;
+    margin-top: 1.2rem;
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+  .group { display: inline-flex; gap: 0.4rem; }
+  .controls button, .controls select {
+    padding: 0.28rem 0.7rem;
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 0.82rem;
+    cursor: pointer;
+  }
+  .controls select { margin-left: 0.35rem; background: var(--bg); }
+  .controls button:hover, .controls select:hover { border-color: var(--muted); color: var(--fg); }
+  .controls input { accent-color: var(--fg); vertical-align: -0.1em; }
+</style>
