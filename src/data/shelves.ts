@@ -183,3 +183,8 @@ export const SPINE_TITLES: Record<string, string> = {
   'The Declaration of Independence and United States Constitution with Bill of Rights and all Amendments (Annotated)':
     'The Declaration of Independence & U.S. Constitution',
 };
+
+// Bindings picked by hand, where the automatic one sits beside its twin.
+export const SPINE_COLOURS: Record<string, string> = {
+  'Marjorie Prime': '#93b0b8', // above Ivan Ilych, the same dark red
+};

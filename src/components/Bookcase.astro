@@ -2,7 +2,7 @@
 // Books as spines in one bookcase, with a labelled plate per shelf. Each spine is a link to Goodreads; the
 // script below turns a click into pulling the book out to show its cover.
 import type { Shelf } from '../lib/goodreads';
-import { SPINE_TITLES } from '../data/shelves';
+import { SPINE_COLOURS, SPINE_TITLES } from '../data/shelves';
 
 interface Props {
   shelves: Shelf[];
@@ -63,7 +63,7 @@ const luminance = (rgb: number[]) => {
 
 const cases = shelves.map(({ label, books }) => ({ label, spines: books.map((book) => {
   const h = hash(book.link);
-  const rgb = binding(book.spine, h);
+  const rgb = SPINE_COLOURS[book.title] ? hex(SPINE_COLOURS[book.title]) : binding(book.spine, h);
   // Curly quotes turn sideways in vertical text, so spines use straight ones.
   const short = (SPINE_TITLES[book.title] || book.title.replace(/\s*[(:].*$/, '') || book.title).replace(/[‘’]/g, "'");
   // Long titles run over two or three lines, on a taller, thicker spine.
@@ -150,10 +150,14 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
     }),
   );
   // Tip the end of each row against its neighbour, as far as the gap allows,
-  // the way books slump when a shelf isn't full.
+  // the way books slump when a shelf isn't full. Two or three left over on a
+  // shelf of their own lie in a pile instead.
   const lean = (shelf: HTMLElement) => {
     const items = [...shelf.querySelectorAll<HTMLElement>('li')];
-    items.forEach((li) => (li.style.transform = ''));
+    items.forEach((li) => {
+      li.style.transform = '';
+      li.classList.remove('flat');
+    });
     const rows = new Map<number, HTMLElement[]>();
     for (const li of items) rows.set(li.offsetTop, [...(rows.get(li.offsetTop) ?? []), li]);
     const style = getComputedStyle(shelf);
@@ -161,6 +165,19 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
     const height = (li: HTMLElement) => li.querySelector<HTMLElement>('a')!.offsetHeight;
 
     [...rows.values()].forEach((row, r) => {
+      if (row.length <= 3) {
+        // Longest at the bottom, the others set back a little unevenly.
+        const pile = [...row].sort((a, b) => height(b) - height(a));
+        let up = 0;
+        pile.forEach((li, i) => {
+          const inset = (height(pile[0]) - height(li)) * (i % 2 ? 0.7 : 0.3) + (i % 2) * 5;
+          const x = row[0].offsetLeft - li.offsetLeft + height(li) + inset;
+          li.style.transform = `translate(${x}px, ${-up}px) rotate(-90deg)`;
+          li.classList.add('flat');
+          up += li.offsetWidth;
+        });
+        return;
+      }
       const last = row.at(-1)!;
       const gap = right - (last.offsetLeft + last.offsetWidth);
       // Roomy shelves let two books go; some full ones stay upright.
@@ -298,6 +315,13 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
     transition: transform 0.18s ease;
   }
   .spine:hover, .spine:focus-visible { transform: translateY(-0.6rem); }
+  /* Lying down, a book slides out sideways and is lit from above. */
+  .flat .spine {
+    background:
+      linear-gradient(270deg, rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.14) 22%, transparent 55%, rgb(0 0 0 / 0.3)),
+      var(--c);
+  }
+  .flat .spine:hover, .flat .spine:focus-visible { transform: translateY(0.6rem); }
   .spine:focus-visible { outline: 2px solid var(--poppy); outline-offset: 1px; }
   .banded { border-block: 0.3rem double var(--ink); }
 
