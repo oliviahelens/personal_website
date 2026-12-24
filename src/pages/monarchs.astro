@@ -1,0 +1,432 @@
+---
+import Base from '../layouts/Base.astro';
+import { geoAlbers, geoPath } from 'd3-geo';
+import { merge, mesh } from 'topojson-client';
+import world from 'world-atlas/countries-50m.json';
+import usa from 'us-atlas/states-10m.json';
+import lakes from '../data/lakes.json'; // Natural Earth
+import year from '../data/monarchs.json';
+import now from '../data/monarchs-now.json';
+
+// The map is drawn here, at build time; the page only moves the butterflies.
+const [W, H] = [900, 940];
+const projection = geoAlbers()
+  .parallels([22, 50]).rotate([95, 0]).center([0, 34])
+  .fitExtent([[14, 10], [W - 14, H - 10]], {
+    type: 'MultiPoint',
+    coordinates: [[-127, 41], [-125.6, 36.6], [-61.5, 46], [-91, 14.4], [-95, 51.6]],
+  })
+  .clipExtent([[-40, -40], [W + 40, H + 40]]);
+
+// Points too close together to see are left out.
+function thin(shape: any, least = 0.9) {
+  let [d, x, y] = ['', 0, 0];
+  const f = (n: number) => String(Math.round(n * 10) / 10);
+  const pen = {
+    moveTo(a: number, b: number) { d += `M${f(a)} ${f(b)}`; [x, y] = [a, b]; },
+    lineTo(a: number, b: number) {
+      if (Math.hypot(a - x, b - y) < least) return;
+      d += `L${f(a)} ${f(b)}`;
+      [x, y] = [a, b];
+    },
+    closePath() { d += 'Z'; }, beginPath() {}, arc() {},
+  };
+  geoPath(projection, pen as any)(shape);
+  return d.replace(/M[^MLZ]+Z?(?=M|$)/g, '');
+}
+const atlas = world as any;
+const shapes = atlas.objects.countries.geometries.filter((g: any) => g.properties.name !== 'Antarctica');
+const land = merge(atlas, shapes);
+const coast = thin(land);
+const water = thin(lakes);
+const borders = thin(mesh(atlas, atlas.objects.countries, (a, b) => a !== b));
+const states = thin(mesh(usa as any, (usa as any).objects.states, (a, b) => a !== b), 1.6);
+const ripples = [21, 15.5, 11, 7.2, 4];
+
+// Where butterflies may settle, in an order that keeps any first few of them
+// evenly spread: each is the farthest of several tries from those before it.
+// Land is told from water on the drawn outlines, a row of the map at a time.
+const outlines = [coast, water].map((d) => d.split('Z').filter(Boolean).map((r) => r.slice(1).split('L').map((p) => p.split(' ').map(Number))));
+function dry(x: number, y: number) {
+  let inside = false;
+  for (const rings of outlines)
+    for (const ring of rings)
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++)
+        if (ring[i][1] > y !== ring[j][1] > y && x < ((ring[j][0] - ring[i][0]) * (y - ring[i][1])) / (ring[j][1] - ring[i][1]) + ring[i][0]) inside = !inside;
+  return inside;
+}
+let seed = 20;
+const chance = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
+const cell = 24;
+const near = new Map<string, number[][]>();
+const perches: number[][] = [];
+function room(x: number, y: number) {
+  const [cx, cy] = [Math.floor(x / cell), Math.floor(y / cell)];
+  for (let reach = 1; reach < 40; reach++) {
+    let best = Infinity;
+    for (let i = cx - reach; i <= cx + reach; i++)
+      for (let j = cy - reach; j <= cy + reach; j++)
+        for (const p of near.get(`${i},${j}`) ?? []) best = Math.min(best, Math.hypot(p[0] - x, p[1] - y));
+    if (best <= reach * cell) return best;
+  }
+  return Infinity;
+}
+function perch() {
+  for (;;) {
+    const [x, y] = [chance() * W, chance() * H];
+    const at = projection.invert!([x, y])!;
+    if (at[1] < year.south || at[0] < year.west || at[1] > year.south + year.rows * year.step || at[0] > year.west + year.cols * year.step) continue;
+    if (dry(x, y)) return [x, y, (at[1] - year.south) / year.step, (at[0] - year.west) / year.step];
+  }
+}
+for (let i = 0; i < 4200; i++) {
+  let [best, far] = [perch(), -1];
+  for (let k = 0; k < 7; k++) {
+    const p = perch();
+    const r = room(p[0], p[1]);
+    if (r > far) [best, far] = [p, r];
+  }
+  perches.push(best);
+  const key = `${Math.floor(best[0] / cell)},${Math.floor(best[1] / cell)}`;
+  near.set(key, [...(near.get(key) ?? []), best]);
+}
+const seen = now.places.map(([la, lo]) => projection([lo, la])!).filter((p) => p && p[0] > 0 && p[1] > 0 && p[0] < W && p[1] < H);
+const winter = [
+  { name: 'Michoacán', at: [-103.6, 17.6], dx: -14, dy: 12, anchor: 'end' },
+  { name: 'Pacific', at: [-121.9, 36.6], dx: -10, dy: 12, anchor: 'end' },
+  { name: 'Grove', at: [-121.9, 36.6], dx: -10, dy: 31, anchor: 'end' },
+].map((p) => ({ ...p, xy: projection(p.at as [number, number])! }));
+const months = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+// How the map is corrected, written out as on /starlings.
+const math = (inside: string) => `<math><mrow>${inside}</mrow></math>`;
+const at = (letter: string) => `<msub><mi>${letter}</mi><mrow><mi>p</mi><mi>w</mi></mrow></msub>`;
+const formula = `${at('s')}<mo lspace="0.35em" rspace="0.35em">=</mo><mfrac displaystyle="true"><mrow>${at('m')}</mrow><mrow>${at('a')}<mo lspace="0.3em" rspace="0.3em">+</mo><mn>60</mn></mrow></mfrac>`;
+const meanings = [
+  [at('s'), 'how thick the monarchs are drawn at place <i>p</i> in week <i>w</i>'],
+  [at('m'), 'monarchs people have recorded there in that week, over every year'],
+  [at('a'), 'everything living they recorded there in that week, plants included'],
+  ['<mn>60</mn>', 'keeps a place where hardly anyone looks from counting for much'],
+];
+const payload = JSON.stringify({
+  W, H, rows: year.rows, cols: year.cols, share: year.share, count: year.count,
+  perches: perches.map(([x, y, r, c]) => [Math.round(x * 10), Math.round(y * 10), Math.round(r * 100), Math.round(c * 100)]).flat(),
+  seen: seen.map((p) => p.map((n) => Math.round(n * 10) / 10)), date: now.date, total: now.total,
+});
+---
+<Base
+  title="Monarchs — Olivia H. Scharfman"
+  description="The monarch migration, week by week, from what people see and where they were looking."
+>
+  <h1>Monarchs</h1>
+
+  <div class="range">
+    <div class="map">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Map of North America showing where monarch butterflies are seen through the year">
+        <defs>
+          <path id="coast" d={coast} />
+          <clipPath id="frame"><rect width={W} height={H} /></clipPath>
+        </defs>
+        <g clip-path="url(#frame)">
+          <rect class="sea" width={W} height={H} />
+          {ripples.map((r, i) => (
+            <>
+              <use href="#coast" class="ripple" style={`stroke-width:${2 * r + 1.2};opacity:${0.35 + i * 0.13}`} />
+              <use href="#coast" class="calm" style={`stroke-width:${2 * r - 1.2}`} />
+            </>
+          ))}
+          <use href="#coast" class="land" />
+          <path class="states" d={states} />
+          <path class="borders" d={borders} />
+          <path class="lakes" d={water} />
+          <g class="winter">
+            {winter.map((p) => (
+              <text x={p.xy[0] + p.dx} y={p.xy[1] + p.dy} text-anchor={p.anchor} class:list={{ small: p.name !== 'Michoacán' }}>{p.name}</text>
+            ))}
+          </g>
+        </g>
+      </svg>
+      <canvas id="monarchs"></canvas>
+    </div>
+    <div class="when">
+      <button type="button" id="play">Play</button>
+      <div class="weeks">
+        <input type="range" id="week" min="0" max="52" step="0.02" value="0" aria-label="Time of year" />
+        <div class="months" aria-hidden="true">{months.map((m) => <span>{m}</span>)}</div>
+      </div>
+    </div>
+    <div class="said">
+      <output id="date"></output>
+      <div class="ways">
+        <button type="button" data-way="count" aria-pressed="false">As reported</button>
+        <button type="button" data-way="share" aria-pressed="true">Corrected</button>
+      </div>
+    </div>
+  </div>
+  <section class="sums">
+    <div class="formula" set:html={math(formula)} />
+    <dl>
+      {meanings.map(([sign, meaning]) => (
+        <>
+          <dt set:html={math(sign)} />
+          <dd set:html={meaning} />
+        </>
+      ))}
+    </dl>
+    <p>Sightings from <a href="https://www.inaturalist.org/taxa/48662-Danaus-plexippus">iNaturalist</a>.</p>
+  </section>
+  <script type="application/json" id="year" set:html={payload} />
+</Base>
+
+<style>
+  .range { --sea: #dfe3cd; --ripple: #a9bba6; --land: #f7ecd2; --edge: #8b8a66; --state: #e3d3ab; --wing: #d9681d; --wing2: #ec9436; --body: #3a261f; --seen: #b42f2c; margin: 1.75rem 0 1.5rem; }
+  :global(:root[data-theme='dark']) .range { --sea: #1b2724; --ripple: #3b5049; --land: #2b2c18; --edge: #77764f; --state: #3f4025; --wing: #f08a35; --wing2: #ffb35c; --body: #120c09; --seen: #ff7d6e; }
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme='light'])) .range { --sea: #1b2724; --ripple: #3b5049; --land: #2b2c18; --edge: #77764f; --state: #3f4025; --wing: #f08a35; --wing2: #ffb35c; --body: #120c09; --seen: #ff7d6e; }
+  }
+  .map { position: relative; border: 1px solid var(--rule); border-radius: 2px; overflow: hidden; }
+  svg { display: block; width: 100%; height: auto; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .sea { fill: var(--sea); }
+  .ripple { fill: none; stroke: var(--ripple); stroke-linejoin: round; }
+  .calm { fill: none; stroke: var(--sea); stroke-linejoin: round; }
+  .land { fill: var(--land); stroke: var(--edge); stroke-width: 1.2; stroke-linejoin: round; }
+  .states, .borders { fill: none; stroke: var(--state); stroke-width: 0.9; stroke-linejoin: round; }
+  .borders { stroke: var(--edge); stroke-width: 1; stroke-dasharray: 5 3; opacity: 0.75; }
+  .lakes { fill: var(--sea); stroke: var(--edge); stroke-width: 0.9; stroke-linejoin: round; }
+  .winter { opacity: 0; transition: opacity 0.6s; }
+  .winter.on { opacity: 1; }
+  .winter text { font: italic 19px 'EB Garamond', serif; fill: var(--muted); paint-order: stroke; stroke: var(--sea); stroke-width: 4px; stroke-linejoin: round; }
+  .when { display: flex; align-items: flex-start; gap: 1.1rem; margin-top: 1rem; }
+  .weeks { flex: 1; }
+  input { display: block; width: 100%; margin: 0.45rem 0 0.2rem; accent-color: var(--accent); cursor: pointer; }
+  .months { display: grid; grid-template-columns: repeat(12, 1fr); font-size: 0.78rem; color: var(--muted); text-align: center; padding: 0 0.4rem; }
+  .said { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.6rem 1.4rem; margin-top: 0.7rem; min-height: 2rem; }
+  output { font-size: 0.95rem; }
+  output :global(span) { color: var(--seen); }
+  .ways { display: flex; gap: 0.5rem; }
+  button { font: inherit; font-size: 0.82rem; color: var(--muted); background: transparent; border: 1px solid var(--rule); border-radius: 2px; padding: 0.28rem 0.7rem; cursor: pointer; }
+  #play { width: 4.2rem; }
+  button:hover { color: var(--fg); border-color: var(--muted); }
+  button[aria-pressed='true'] { color: var(--fg); border-color: var(--muted); }
+  .sums { margin: 2.2rem 0 1.5rem; }
+  .sums p { margin: 0; }
+  .formula { margin: 0 0 1.4rem; line-height: 3; }
+  dl { display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: 0.3rem 1rem; margin: 0 0 1.2rem; }
+  dd { margin: 0; }
+  @font-face {
+    font-family: 'STIX Signs';
+    src: url('/fonts/stix-math-signs.woff2') format('woff2');
+    font-display: swap;
+  }
+  .sums :global(math) { font-family: 'STIX Signs', 'EB Garamond', math; font-size: 1.06em; }
+  .sums :global(mi) { font-family: 'EB Garamond', serif; font-style: italic; text-transform: none; }
+  .sums :global(mn) { font-family: 'EB Garamond', serif; font-variant-numeric: lining-nums tabular-nums; }
+  @media (max-width: 36.5rem) {
+    .winter text { font-size: 33px; }
+    .winter .small { display: none; }
+    .when { gap: 0.8rem; }
+    output { flex-basis: 100%; }
+  }
+</style>
+
+<script>
+  const data = JSON.parse(document.getElementById('year')!.textContent!);
+  const { W, H, rows, cols, perches, seen } = data;
+  // Kept as square roots, a byte each.
+  const bytes = (s: string) => Float32Array.from(atob(s), (c) => (c.charCodeAt(0) / 255) ** 2);
+  const maps: Record<string, Float32Array> = { share: bytes(data.share), count: bytes(data.count) };
+  const canvas = document.getElementById('monarchs') as HTMLCanvasElement;
+  const pen = canvas.getContext('2d')!;
+  const week = document.getElementById('week') as HTMLInputElement;
+  const play = document.getElementById('play') as HTMLButtonElement;
+  const said = document.getElementById('date')!;
+  const winter = document.querySelector('.winter')!;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Weeks run from the start of January, 0 to 52.
+  const today = new Date();
+  const start = Date.UTC(today.getFullYear(), 0, 1);
+  const present = Math.min(51.98, (Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) - start) / 6048e5);
+  let [t, way, playing, last, ran] = [present, 'share', false, 0, 0];
+
+  const count = perches.length / 4;
+  const shown = new Float32Array(count); // how far each has settled in, 0 to 1
+  const coming = new Uint8Array(count);
+  const quirk = Float32Array.from({ length: count }, () => Math.random());
+  let [scale, wide, many] = [1, 1, count];
+
+  // A little pair of wings, drawn once for each angle and each beat.
+  const [turns, beats, side] = [24, 6, 30];
+  let sheet = document.createElement('canvas');
+  function wings() {
+    const css = getComputedStyle(canvas);
+    const dpr = Math.min(3, devicePixelRatio || 1);
+    wide = canvas.clientWidth;
+    scale = wide / W;
+    many = Math.round(Math.min(count, 900 + wide * 4.8));
+    canvas.width = Math.round(wide * dpr);
+    canvas.height = Math.round(canvas.clientHeight * dpr);
+    pen.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const size = Math.max(2.5, Math.min(3.5, 1.7 + wide * 0.0026));
+    [sheet.width, sheet.height] = [turns * side * dpr, beats * side * dpr];
+    const p = sheet.getContext('2d')!;
+    const [wing, wing2, body] = ['--wing', '--wing2', '--body'].map((v) => css.getPropertyValue(v).trim());
+    for (let a = 0; a < turns; a++)
+      for (let b = 0; b < beats; b++) {
+        p.setTransform(dpr, 0, 0, dpr, (a + 0.5) * side * dpr, (b + 0.5) * side * dpr);
+        p.rotate((a / turns) * Math.PI * 2);
+        const open = 0.25 + 0.75 * (b / (beats - 1));
+        for (const s of [-1, 1]) {
+          p.save();
+          p.scale(s * open * size, size);
+          p.fillStyle = wing2;
+          p.beginPath(); // hindwing
+          p.moveTo(0, -0.1);
+          p.bezierCurveTo(0.75, 0, 1.1, 0.5, 0.78, 0.98);
+          p.bezierCurveTo(0.45, 1.15, 0.12, 0.8, 0, 0.3);
+          p.fill();
+          p.fillStyle = wing;
+          p.beginPath(); // forewing
+          p.moveTo(0, -0.35);
+          p.bezierCurveTo(0.5, -1.1, 1.2, -1.35, 1.62, -1.12);
+          p.bezierCurveTo(1.5, -0.5, 1.1, 0.12, 0, 0.18);
+          p.fill();
+          p.fillStyle = body; // and its dark tip
+          p.globalAlpha = 0.75;
+          p.beginPath();
+          p.moveTo(1.02, -1.2);
+          p.quadraticCurveTo(1.4, -1.28, 1.62, -1.12);
+          p.quadraticCurveTo(1.56, -0.78, 1.36, -0.42);
+          p.quadraticCurveTo(1.36, -0.9, 1.02, -1.2);
+          p.fill();
+          p.restore();
+        }
+        p.fillStyle = body;
+        p.beginPath();
+        p.ellipse(0, 0, 0.1 * size, 0.6 * size, 0, 0, 7);
+        p.fill();
+      }
+  }
+
+  // How thick the butterflies are at a place, between the squares and the weeks.
+  function thick(map: Float32Array, r: number, c: number) {
+    const mid = (t + 51.5) % 52; // a week's count stands for its middle
+    const [w, f] = [Math.floor(mid), mid % 1];
+    const [r0, c0] = [Math.floor(r - 0.5), Math.floor(c - 0.5)];
+    const [fr, fc] = [r - 0.5 - r0, c - 0.5 - c0];
+    let sum = 0;
+    for (const [i, a] of [[r0, 1 - fr], [r0 + 1, fr]])
+      for (const [j, b] of [[c0, 1 - fc], [c0 + 1, fc]]) {
+        const at = (Math.max(0, Math.min(rows - 1, i)) * cols + Math.max(0, Math.min(cols - 1, j))) * 52;
+        sum += a * b * (map[at + w] * (1 - f) + map[at + ((w + 1) % 52)] * f);
+      }
+    return sum;
+  }
+
+  // North in spring, south in autumn, and neither when they are settled.
+  const bump = (mid: number, half: number) => Math.max(0, 1 - ((t - mid) / half) ** 2);
+  const heading = () => bump(40, 9) - bump(16, 9);
+
+  const names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  let telling = '';
+  function tell() {
+    const day = new Date(start + t * 6048e5);
+    const part = day.getUTCDate() < 11 ? 'Early' : day.getUTCDate() < 21 ? 'Mid' : 'Late';
+    const isNow = Math.abs(t - present) < 0.5;
+    let line = `${part}${part === 'Mid' ? '-' : ' '}${names[day.getUTCMonth()]}`;
+    if (isNow && data.total) line = `${line}. <span>${data.total.toLocaleString('en')} seen this past week</span>`;
+    if (line !== telling) said.innerHTML = telling = line;
+    winter.classList.toggle('on', t < 9 || t > 46.5);
+    return isNow;
+  }
+
+  function draw(ms: number) {
+    const map = maps[way];
+    const isNow = tell();
+    const go = heading();
+    const sway = 30 * scale;
+    pen.clearRect(0, 0, wide, canvas.clientHeight);
+    const [pw, ph] = [sheet.width / turns, sheet.height / beats];
+    for (let i = 0; i < many; i++) {
+      const o = i * 4;
+      const want = thick(map, perches[o + 2] / 100, perches[o + 3] / 100) > (i + 0.5) / many ? 1 : 0;
+      if (want !== coming[i]) coming[i] = want;
+      const rate = (playing ? 0.0042 : 0.0026) * ms * (0.6 + quirk[i] * 0.8);
+      shown[i] = still ? want : want ? Math.min(1, shown[i] + rate) : Math.max(0, shown[i] - rate);
+      const a = shown[i];
+      if (!a) continue;
+      const away = (1 - a) ** 2 * sway * (want ? -go : go);
+      const flying = a < 1 ? 1 : 0;
+      const beat = flying ? Math.abs(Math.sin(ran * 0.016 + i)) : still ? 1 : 0.5 + 0.5 * Math.sin(ran * 0.0011 * (0.6 + quirk[i]) + i * 2.4);
+      const turn = Math.floor(((quirk[i] - 0.5) * 0.42 + (go > 0.1 ? 0.5 : 0) + 1) * turns) % turns;
+      const row = Math.round(beat * (beats - 1));
+      pen.globalAlpha = a;
+      const x = (perches[o] / 10) * scale + Math.sin(i * 7.3) * (1 - a) * sway * 0.4;
+      const y = (perches[o + 1] / 10) * scale + away;
+      pen.drawImage(sheet, turn * pw, row * ph, pw, ph, x - side / 2, y - side / 2, side, side);
+    }
+    pen.globalAlpha = 1;
+    if (isNow) {
+      const css = getComputedStyle(canvas);
+      pen.strokeStyle = css.getPropertyValue('--seen');
+      pen.lineWidth = 1;
+      for (const [x, y] of seen) {
+        pen.beginPath();
+        pen.arc(x * scale, y * scale, Math.max(1.6, 2.9 * scale), 0, 7);
+        pen.stroke();
+      }
+    }
+  }
+
+  let [visible, queued] = [true, false];
+  function frame(time: number) {
+    queued = false;
+    const ms = Math.min(60, last ? time - last : 16);
+    last = time;
+    ran += ms;
+    if (playing) {
+      t += ms * 0.0021;
+      if (t >= 52) t -= 52;
+      week.value = String(t);
+    }
+    draw(ms);
+    if (visible && (!still || playing)) next();
+  }
+  function next() {
+    if (!queued) requestAnimationFrame(frame);
+    queued = true;
+  }
+  const settle = () => {
+    wings();
+    last = 0;
+    next();
+  };
+  week.value = String(present);
+  week.addEventListener('input', () => {
+    t = Math.min(51.99, Number(week.value));
+    set(false);
+    next();
+  });
+  function set(on: boolean) {
+    playing = on;
+    play.textContent = on ? 'Pause' : 'Play';
+    last = 0;
+    next();
+  }
+  play.addEventListener('click', () => set(!playing));
+  const choices = document.querySelectorAll<HTMLButtonElement>('[data-way]');
+  for (const b of choices)
+    b.addEventListener('click', () => {
+      way = b.dataset.way!;
+      for (const other of choices) other.setAttribute('aria-pressed', String(other === b));
+      next();
+    });
+  new IntersectionObserver(([e]) => {
+    visible = e.isIntersecting;
+    last = 0;
+    if (visible) next();
+  }).observe(canvas);
+  new ResizeObserver(settle).observe(canvas);
+  new MutationObserver(settle).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', settle);
+</script>

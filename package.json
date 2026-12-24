@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "prebuild": "node scripts/optimize-artwork.mjs && node scripts/optimize-images.mjs && node scripts/recent-writing.mjs",
+    "prebuild": "node scripts/optimize-artwork.mjs && node scripts/optimize-images.mjs && node scripts/recent-writing.mjs && node scripts/recent-monarchs.mjs",
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro"
