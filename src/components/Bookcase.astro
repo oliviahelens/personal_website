@@ -2,7 +2,7 @@
 // Books as spines in one bookcase, with a labelled plate per shelf. Each spine is a link to Goodreads; the
 // script below turns a click into pulling the book out to show its cover.
 import type { Shelf } from '../lib/goodreads';
-import { SPINE_COLOURS, SPINE_TITLES } from '../data/shelves';
+import { PLAYED, SPINE_COLOURS, SPINE_TITLES } from '../data/shelves';
 
 interface Props {
   shelves: Shelf[];
@@ -86,6 +86,8 @@ const cases = shelves.map(({ label, books }) => { const used: RGB[] = []; return
   return {
     book,
     short,
+    // By shelf, so that only the plays count, not the novels of the same name.
+    played: label === 'Plays' ? PLAYED[short] : undefined,
     banded: h % 3 === 0,
     style: [
       `--c:rgb(${rgb.join(' ')})`,
@@ -107,15 +109,16 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
     <section>
       <h2><span>{label}</span></h2>
       <ul class="case" role="list">
-        {spines.map(({ book, short, banded, style }) => (
+        {spines.map(({ book, short, played, banded, style }) => (
           <li style={style}>
             <a
-              class:list={['spine', { banded }]}
+              class:list={['spine', { banded, played }]}
               href={book.link}
               title={book.title}
-              aria-label={`${book.title}${book.author ? ` by ${book.author}` : ''}`}
+              aria-label={`${book.title}${book.author ? ` by ${book.author}` : ''}${played ? `. ${played}` : ''}`}
               data-title={book.title}
               data-author={book.author}
+              data-played={played}
               data-cover={book.cover || undefined}
               data-stars={book.rating > 0 ? stars(book.rating) : undefined}
             ><span>{short}</span></a>
@@ -134,6 +137,7 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
       <h3 id="pulled-title"></h3>
       <p class="by"></p>
       <p class="stars"></p>
+      <p class="part"></p>
       <p><a>See it on Goodreads</a></p>
       <form method="dialog"><button>Put it back</button></form>
     </div>
@@ -149,12 +153,14 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
       // Leave open-in-new-tab clicks alone.
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
-      const { title, author, cover, stars } = spine.dataset;
+      const { title, author, cover, stars, played } = spine.dataset;
       const img = part<HTMLImageElement>('img');
       img.hidden = !cover;
       if (cover) img.src = cover;
       part('h3').textContent = title ?? '';
       part('.by').textContent = author ?? '';
+      part('.part').textContent = played ?? '';
+      part('.part').hidden = !played;
       const rating = part('.stars');
       rating.textContent = stars ?? '';
       rating.hidden = !stars;
@@ -320,6 +326,7 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
   }
 
   .spine {
+    position: relative;
     width: 100%;
     height: var(--h);
     display: flex;
@@ -344,6 +351,18 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
   .flat .spine:hover, .flat .spine:focus-visible { transform: translateY(0.6rem); }
   .spine:focus-visible { outline: 2px solid var(--poppy); outline-offset: 1px; }
   .banded { border-block: 0.3rem double var(--ink); }
+
+  /* A ribbon in the books Olivia has acted in. */
+  .played::before {
+    content: '';
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    width: 0.34rem;
+    height: 0.6rem;
+    background: var(--poppy);
+  }
+  .banded.played::before { bottom: calc(100% + 0.3rem); }
 
   .spine span {
     writing-mode: vertical-rl;

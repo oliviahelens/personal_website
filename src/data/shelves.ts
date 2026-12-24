@@ -67,7 +67,41 @@ export const MORE_PLAYS: Extra[] = [
   ['Uncle Vanya', 'Anton Chekhov'],
   ['Maybe Happy Ending', 'Hue Park and Will Aronson'],
   ['Marjorie Prime', 'Jordan Harrison'],
+  ['To Kill a Mockingbird (the play)', 'Harper Lee'],
+  ['The Miracle Worker', 'William Gibson'],
+  ['Annie', 'Charles Strouse, Martin Charnin and Thomas Meehan'],
+  ['The Sound of Music', 'Richard Rodgers and Oscar Hammerstein II'],
+  ['Oliver!', 'Lionel Bart'],
+  ['The Wizard of Oz', 'L. Frank Baum'],
+  ['The Music Man', 'Meredith Willson'],
+  ['Into the Woods', 'Stephen Sondheim and James Lapine'],
+  ['Joseph and the Amazing Technicolor Dreamcoat', 'Andrew Lloyd Webber and Tim Rice'],
+  ['Our Town', 'Thornton Wilder'],
+  ['A Streetcar Named Desire', 'Tennessee Williams'],
+  ['Inherit the Wind', 'Jerome Lawrence and Robert E. Lee'],
+  ['Eurydice', 'Sarah Ruhl'],
+  ["Krapp's Last Tape", 'Samuel Beckett'],
+  ['The Wild Duck', 'Henrik Ibsen'],
+  ['Fiddler on the Roof', 'Jerry Bock and Sheldon Harnick'],
+  ['Guys and Dolls', 'Frank Loesser'],
+  ['Grease', 'Jim Jacobs and Warren Casey'],
+  ['The 25th Annual Putnam County Spelling Bee', 'William Finn'],
+  ['The Revenge of the Space Pandas', 'David Mamet'],
 ];
+
+// Shows Olivia was in, by spine title: the line on the card when the book is
+// pulled out. These books carry a ribbon.
+export const PLAYED: Record<string, string> = {
+  Middletown: 'I originated the role of Sweetheart.',
+  'To Kill a Mockingbird (the play)': 'I played Scout.',
+  Macbeth: 'I played the First Witch.',
+  Annie: 'I played Annie.',
+  'Into the Woods': 'I played Little Red Riding Hood.',
+  'Fiddler on the Roof': 'I played Fruma-Sarah.',
+  'Guys and Dolls': 'I played Miss Adelaide.',
+  'The 25th Annual Putnam County Spelling Bee': 'I played Logainne.',
+  'The Revenge of the Space Pandas': 'I was in this one.',
+};
 
 export const MORE_POETRY: Extra[] = [
   ['Ash Wednesday', 'T.S. Eliot'],
@@ -189,6 +223,7 @@ export const SPINE_TITLES: Record<string, string> = {
   'The Doors of Perception & Heaven and Hell': 'Heaven and Hell', // The Doors stands beside it
   Ulysses: "Tennyson's Ulysses", // not Joyce's
   "Ender's Game (short story)": "Ender's Game (short story)", // the novel is under Favorites
+  'To Kill a Mockingbird (the play)': 'To Kill a Mockingbird (the play)', // the novel is under Novels
   'We Can Remember It for you Wholesale and Other Classic Stories': 'We Can Remember It for You Wholesale',
   'The Declaration of Independence and United States Constitution with Bill of Rights and all Amendments (Annotated)':
     'The Declaration of Independence & U.S. Constitution',
@@ -215,6 +250,13 @@ export const FILED_UNDER: Record<string, string> = {
   'Dante Alighieri': 'Dante',
   'Hue Park and Will Aronson': 'Park',
   'Kurt Vonnegut Jr.': 'Vonnegut',
+  'Charles Strouse, Martin Charnin and Thomas Meehan': 'Strouse',
+  'Richard Rodgers and Oscar Hammerstein II': 'Rodgers',
+  'Stephen Sondheim and James Lapine': 'Sondheim',
+  'Andrew Lloyd Webber and Tim Rice': 'Lloyd Webber',
+  'Jerome Lawrence and Robert E. Lee': 'Lawrence',
+  'Jerry Bock and Sheldon Harnick': 'Bock',
+  'Jim Jacobs and Warren Casey': 'Jacobs',
   'Liu Cixin': 'Liu',
   'Ursula K. Le Guin': 'Le Guin',
 };
