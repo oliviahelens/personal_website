@@ -126,6 +126,13 @@ export const MORE_STORIES: Extra[] = [
   ['The Cask of Amontillado', 'Edgar Allan Poe'],
   ['The Masque of the Red Death', 'Edgar Allan Poe'],
   ['Answer', 'Fredric Brown'],
+  ['The Ugly Duckling', 'Hans Christian Andersen'],
+  ['Rikki-Tikki-Tavi', 'Rudyard Kipling'],
+  ['Rumpelstiltskin', 'Brothers Grimm'],
+  ['The Legend of Sleepy Hollow', 'Washington Irving'],
+  ['The Velveteen Rabbit', 'Margery Williams'],
+  ['Young Goodman Brown', 'Nathaniel Hawthorne'],
+  ["Ender's Game (short story)", 'Orson Scott Card'],
 ];
 
 // Different titles for spines that can't hold the full one, or could be taken
@@ -133,6 +140,7 @@ export const MORE_STORIES: Extra[] = [
 // Keyed by full title.
 export const SPINE_TITLES: Record<string, string> = {
   Ulysses: "Tennyson's Ulysses", // not Joyce's
+  "Ender's Game (short story)": "Ender's Game (short story)", // the novel is under Favorites
   'We Can Remember It for you Wholesale and Other Classic Stories': 'We Can Remember It for You Wholesale',
   'The Declaration of Independence and United States Constitution with Bill of Rights and all Amendments (Annotated)':
     'The Declaration of Independence & U.S. Constitution',
