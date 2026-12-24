@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import BookShelf from '../components/BookShelf.astro';
+import Bookcase from '../components/Bookcase.astro';
 import { fetchReadingShelves } from '../lib/goodreads';
 
 const { currentlyReading, read, favorites } = await fetchReadingShelves();
@@ -17,7 +18,7 @@ const profile = 'https://www.goodreads.com/user/show/178728194-olivia-scharfman'
 
   <BookShelf title="Currently reading" books={currentlyReading} showRating={false} />
   <BookShelf title="Favorites" books={favorites} />
-  <BookShelf title="Read" books={read} />
+  {read.length > 0 && <Bookcase title="Read" books={read} />}
 
   {!hasAny && (
     <p>Nothing is loading from Goodreads right now &mdash; my shelves live

@@ -8,13 +8,14 @@
 import data from '../data/books.json';
 // Goodreads IDs of books kept on Goodreads but left off this page.
 import hidden from '../data/hidden-books.json';
-import { coverFor } from './images';
+import { coverFor, spineFor } from './images';
 
 export interface Book {
   title: string;
   author: string;
   link: string;
   cover: string;
+  spine: [number, number, number] | null; // cover colour, for the drawn shelf
   rating: number; // 0–5, 0 means unrated
   readAt: Date | null;
   dateAdded: Date | null;
@@ -43,6 +44,7 @@ const toBook = (r: Row): Book => ({
   author: r.author,
   link: `https://www.goodreads.com/book/show/${r.id}`,
   cover: coverFor(r.cover),
+  spine: spineFor(r.cover),
   rating: r.rating,
   readAt: toDate(r.readAt),
   dateAdded: toDate(r.dateAdded),

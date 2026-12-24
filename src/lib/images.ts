@@ -13,6 +13,7 @@ export interface Sized {
 
 interface Manifest {
   covers: Record<string, string>;
+  spines?: Record<string, [number, number, number]>;
   artwork: Record<string, { src: string; srcset: string; width: number; height: number }>;
 }
 
@@ -25,6 +26,9 @@ try {
 
 // A self-hosted, shrunk copy of a book cover, else the cover as given.
 export const coverFor = (url: string): string => manifest.covers[url] || url;
+
+// The colour to paint that book's spine (r, g, b), when its cover was sampled.
+export const spineFor = (url: string) => manifest.spines?.[url] ?? null;
 
 // WebP variants and dimensions for a self-hosted image under /artwork.
 export function localImage(path: string): Sized {

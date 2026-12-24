@@ -65,10 +65,33 @@ async function pool(items, limit, fn) {
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
 }
 
+// The colour a book's spine should be: the cover's most common colour, weighted
+// towards saturated ones so a white or black background doesn't always win.
+async function spineColor(file) {
+  const { data, info } = await sharp(file)
+    .resize(40, 60, { fit: 'fill' })
+    .removeAlpha()
+    .toColourspace('srgb')
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const bins = new Map();
+  for (let i = 0; i < data.length; i += info.channels) {
+    const rgb = [data[i], data[i + 1], data[i + 2]];
+    const key = rgb.map((v) => v >> 5).join();
+    const bin = bins.get(key) ?? { score: 0, n: 0, sum: [0, 0, 0] };
+    bin.score += 0.35 + (Math.max(...rgb) - Math.min(...rgb)) / 255;
+    bin.n++;
+    rgb.forEach((v, c) => (bin.sum[c] += v));
+    bins.set(key, bin);
+  }
+  const best = [...bins.values()].sort((a, b) => b.score - a.score)[0];
+  return best.sum.map((v) => Math.round(v / best.n));
+}
+
 await mkdir(new URL('covers/', OUT), { recursive: true });
 await mkdir(new URL('artwork/', OUT), { recursive: true });
 const keep = new Set(); // every output file still in use, relative to OUT
-const manifest = { covers: {}, artwork: {} };
+const manifest = { covers: {}, spines: {}, artwork: {} };
 
 // ---------------------------------------------------------------------------
 // Book covers
@@ -101,6 +124,8 @@ await pool(coverUrls, 6, async (url) => {
     }
     keep.add(rel);
     manifest.covers[url] = `/_optimized/${rel}`;
+    // From a buffer: sharp can't take a file URL.
+    manifest.spines[url] = await spineColor(await readFile(new URL(rel, OUT)));
   } catch (err) {
     stats.failed++;
     console.warn(`[optimize-images] cover kept remote (${err.message}): ${url}`);

@@ -1,0 +1,208 @@
+---
+// Books as spines on wooden shelves. Each spine is a link to Goodreads; the
+// script below turns a click into pulling the book out to show its cover.
+import type { Book } from '../lib/goodreads';
+
+interface Props {
+  title: string;
+  books: Book[];
+}
+const { title, books } = Astro.props;
+
+// Stable per-book variety, so a book keeps its shape between builds.
+const hash = (s: string) => {
+  let h = 2166136261;
+  for (const c of s) h = Math.imul(h ^ c.codePointAt(0)!, 16777619);
+  return (h ^ (h >>> 13)) >>> 0;
+};
+
+// For books with no cover to sample.
+const CLOTH: [number, number, number][] = [[69, 115, 101], [122, 52, 44], [58, 68, 92], [140, 106, 56]];
+
+const luminance = (rgb: number[]) => {
+  const [r, g, b] = rgb.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+const spines = books.map((book) => {
+  const h = hash(book.link);
+  const rgb = book.spine ?? CLOTH[h % CLOTH.length];
+  // Curly quotes turn sideways in vertical text, so spines use straight ones.
+  const short = (book.title.replace(/\s*[(:].*$/, '') || book.title).replace(/[‘’]/g, "'");
+  return {
+    book,
+    short,
+    banded: h % 3 === 0,
+    style: [
+      `--c:rgb(${rgb.join(' ')})`,
+      // Whichever of black or white contrasts more with the cover's colour.
+      `--ink:${luminance(rgb) > 0.179 ? '#17150d' : '#fffbec'}`,
+      `--w:${(1.35 + ((h >>> 4) % 8) * 0.1).toFixed(2)}rem`,
+      `--h:${80 + ((h >>> 8) % 21)}%`,
+    ].join(';'),
+  };
+});
+
+const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
+---
+<section class="shelf">
+  <h2>{title}</h2>
+  <ul class="case" role="list">
+    {spines.map(({ book, short, banded, style }) => (
+      <li style={style}>
+        <a
+          class:list={['spine', { banded }]}
+          href={book.link}
+          title={book.title}
+          aria-label={`${book.title}${book.author ? ` by ${book.author}` : ''}`}
+          data-title={book.title}
+          data-author={book.author}
+          data-cover={book.cover || undefined}
+          data-stars={book.rating > 0 ? stars(book.rating) : undefined}
+        ><span>{short}</span></a>
+      </li>
+    ))}
+  </ul>
+
+  <dialog class="pulled" aria-labelledby="pulled-title">
+    <img alt="" />
+    <div>
+      <h3 id="pulled-title"></h3>
+      <p class="by"></p>
+      <p class="stars"></p>
+      <p><a>See it on Goodreads</a></p>
+      <form method="dialog"><button>Put it back</button></form>
+    </div>
+  </dialog>
+</section>
+
+<script>
+  const dialog = document.querySelector<HTMLDialogElement>('.pulled')!;
+  const part = <T extends HTMLElement>(s: string) => dialog.querySelector<T>(s)!;
+
+  document.querySelectorAll<HTMLAnchorElement>('.spine').forEach((spine) =>
+    spine.addEventListener('click', (e) => {
+      // Leave open-in-new-tab clicks alone.
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      const { title, author, cover, stars } = spine.dataset;
+      const img = part<HTMLImageElement>('img');
+      img.hidden = !cover;
+      if (cover) img.src = cover;
+      part('h3').textContent = title ?? '';
+      part('.by').textContent = author ?? '';
+      const rating = part('.stars');
+      rating.textContent = stars ?? '';
+      rating.hidden = !stars;
+      if (stars) rating.setAttribute('aria-label', `${stars.split('★').length - 1} out of 5 stars`);
+      part<HTMLAnchorElement>('a').href = spine.href;
+      dialog.showModal();
+    }),
+  );
+  // A click on the backdrop lands on the dialog itself.
+  dialog.addEventListener('click', (e) => {
+    if (e.target === dialog) dialog.close();
+  });
+</script>
+
+<style>
+  .case {
+    --row: 11.5rem; /* one shelf, board included */
+    --board: 0.8rem;
+    --wood: #b98f5f;
+    --wood-dark: #8d6840;
+    --back: #ead9b5;
+    list-style: none;
+    margin: 0;
+    padding: 0 0.6rem;
+    display: flex;
+    flex-wrap: wrap;
+    border: solid var(--wood);
+    border-width: 0.8rem 0.7rem 0;
+    border-radius: 3px 3px 0 0;
+    background: repeating-linear-gradient(
+      var(--back) 0 calc(var(--row) - var(--board)),
+      var(--wood) calc(var(--row) - var(--board)) calc(var(--row) - 0.2rem),
+      var(--wood-dark) calc(var(--row) - 0.2rem) var(--row)
+    );
+  }
+  :global(:root[data-theme='dark']) .case { --wood: #5c4529; --wood-dark: #3a2b19; --back: #2a2519; }
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme='light'])) .case { --wood: #5c4529; --wood-dark: #3a2b19; --back: #2a2519; }
+  }
+
+  /* Books stretch a touch so each shelf is full; the last one is left loose. */
+  .case li {
+    flex: 1 0 var(--w);
+    height: var(--row);
+    padding: 0.9rem 0 var(--board);
+    display: flex;
+    align-items: flex-end;
+  }
+  .case::after { content: ''; flex: 1000 0 0; }
+
+  .spine {
+    width: 100%;
+    height: var(--h);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.55rem 0;
+    border-radius: 2px 2px 0 0;
+    background:
+      linear-gradient(90deg, rgb(0 0 0 / 0.28), rgb(255 255 255 / 0.14) 22%, transparent 55%, rgb(0 0 0 / 0.25)),
+      var(--c);
+    color: var(--ink);
+    text-decoration: none;
+    transition: transform 0.18s ease;
+  }
+  .spine:hover, .spine:focus-visible { transform: translateY(-0.6rem); }
+  .spine:focus-visible { outline: 2px solid var(--poppy); outline-offset: 1px; }
+  .banded { border-block: 0.3rem double var(--ink); }
+
+  .spine span {
+    writing-mode: vertical-rl;
+    max-height: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 0.7rem;
+    line-height: 1.2;
+  }
+
+  .pulled {
+    width: min(27rem, calc(100vw - 2rem));
+    padding: 1.4rem;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--fg);
+  }
+  .pulled[open] { display: flex; gap: 1.3rem; animation: pull 0.25s ease-out; }
+  .pulled::backdrop { background: rgb(20 18 10 / 0.55); }
+  .pulled img { width: 9rem; align-self: flex-start; border-radius: 2px; box-shadow: 0 3px 12px rgb(0 0 0 / 0.35); }
+  .pulled h3 { margin: 0; font-size: 1.1rem; line-height: 1.3; }
+  .pulled p { margin: 0.4rem 0; font-size: 0.88rem; }
+  .pulled .by, .pulled .stars { color: var(--muted); }
+  .pulled button {
+    margin-top: 0.6rem;
+    padding: 0.3rem 0.7rem;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 0.82rem;
+    cursor: pointer;
+  }
+  @keyframes pull { from { transform: translateY(2rem) scale(0.94); opacity: 0; } }
+
+  @media (max-width: 26rem) {
+    .case { --row: 10.5rem; }
+    .pulled img { width: 6.5rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spine { transition: none; }
+    .pulled[open] { animation: none; }
+  }
+</style>
