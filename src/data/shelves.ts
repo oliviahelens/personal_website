@@ -37,17 +37,23 @@ export const NOVELS = [
   '19063', '34268', '2998',
 ];
 
+// These two stand by subject, in this order; the others go by author.
 export const PHILOSOPHY = [
-  '25825420', '61550', '57914457', '6708', '11944741', '5128', '982310', '991544',
-  '99944', '61539', '44906594', '97411', '11987', '12651', '137979', '584637',
-  '97412', '41580312', '1190760', '295621', '135183421', '1923820',
+  '982310', '97411', '97412', // ancients
+  '12651', '44906594', '584637', // enlightenment
+  '61550', '61539', '137979', // science and knowledge
+  '11987', '11944741', // meaning and dread
+  '1923820', '135183421', '1190760', '295621', '25825420', '99944', '991544', // scripture and faith
+  '41580312', '6708', '57914457', '5128', // altered minds
 ];
 
 export const NONFICTION = [
-  '202698', '223736214', '228646231', '46227199', '55542037', '35167685', '1586381', '36436073',
-  '39339934', '36436103', '24874350', '24874317', '36436076', '18521', '43728764', '10534',
-  '225468', '97820', '17290683', '36436059', '74812', '30019', '27211017', '70781',
-  '470644', '9300809', '31946402', '12458233',
+  '470644', '31946402', '12458233', '46227199', '202698', // chemistry and biology
+  '30019', '70781', '35167685', '17290683', // physics and mathematics
+  '228646231', '225468', '36436059', '223736214', // technology
+  '43728764', '97820', '27211017', '39339934', '10534', // money, politics and war
+  '36436073', '1586381', '18521', '36436076', '36436103', '24874317', // writers and artists
+  '24874350', '74812', '55542037', '9300809', // lives and travels
 ];
 
 // Favorites that aren't in the Goodreads export: [title, author].
@@ -189,11 +195,22 @@ export const SPINE_TITLES: Record<string, string> = {
 
 // Bindings picked by hand, where the automatic one sits beside its twin.
 export const SPINE_COLOURS: Record<string, string> = {
-  'Marjorie Prime': '#93b0b8', // above Ivan Ilych, the same dark red
+  'Marjorie Prime': '#93b0b8', // by request; it used to match The Death of Ivan Ilych
 };
 
 // One book standing in for its whole series: Goodreads ID to title. The rest of
 // the series is in hidden-books.json.
 export const RETITLED: Record<string, string> = {
   '28194': 'Inkheart Trilogy',
+};
+
+// Authors whose last word isn't the name they're filed under.
+export const FILED_UNDER: Record<string, string> = {
+  'Miguel de Cervantes Saavedra': 'Cervantes',
+  'Brothers Grimm': 'Grimm',
+  'Dante Alighieri': 'Dante',
+  'Hue Park and Will Aronson': 'Park',
+  'Kurt Vonnegut Jr.': 'Vonnegut',
+  'Liu Cixin': 'Liu',
+  'Ursula K. Le Guin': 'Le Guin',
 };

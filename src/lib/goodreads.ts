@@ -8,7 +8,7 @@
 import data from '../data/books.json';
 // Goodreads IDs of books kept on Goodreads but left off this page.
 import hidden from '../data/hidden-books.json';
-import { MORE_PLAYS, MORE_POETRY, MORE_STORIES, NONFICTION, NOVELS, PHILOSOPHY, PLAYS, POETRY, RETITLED, SCIFI, STORIES } from '../data/shelves';
+import { FILED_UNDER, MORE_PLAYS, MORE_POETRY, MORE_STORIES, NONFICTION, NOVELS, PHILOSOPHY, PLAYS, POETRY, RETITLED, SCIFI, STORIES } from '../data/shelves';
 import { coverFor, spineFor } from './images';
 
 export interface Book {
@@ -74,24 +74,16 @@ const extra = ([title, author]: [string, string]): Book => ({
   dateAdded: null,
 });
 
-// Books logged in one go share a date, which leaves a series back to front.
-// Put neighbours from the same series and day in order: "(Inkworld, #2)".
-const inSeriesOrder = (books: Book[]) => {
-  const part = (b: Book) => b.title.match(/\(([^()]+?),? #(\d+)\)$/);
-  const day = (b: Book) => (b.readAt ?? b.dateAdded)?.valueOf();
-  const out: Book[] = [];
-  for (const book of books) {
-    let at = out.length;
-    const p = part(book);
-    while (p && at > 0) {
-      const q = part(out[at - 1]);
-      if (!q || q[1] !== p[1] || day(out[at - 1]) !== day(book) || +q[2] < +p[2]) break;
-      at--;
-    }
-    out.splice(at, 0, book);
-  }
-  return out;
-};
+// By author's surname, so everything by one writer stands together, with
+// numbered series in order.
+const surname = (b: Book) => FILED_UNDER[b.author] ?? b.author.split(' ').at(-1)!;
+const part = (b: Book) => Number(b.title.match(/# ?(\d+)[^#]*\)$/)?.[1] ?? 0);
+const byAuthor = (a: Book, b: Book) =>
+  surname(a).localeCompare(surname(b)) ||
+  (surname(a) === 'Grimm' ? 0 : a.author.localeCompare(b.author)) ||
+  part(a) - part(b);
+
+const place = (ids: string[], b: Book) => ids.indexOf(b.link.split('/').at(-1)!);
 
 // The bookcase, shelf by shelf. Each book stands on the first shelf that
 // claims it, so nothing (a second edition included) appears twice.
@@ -108,20 +100,20 @@ export function readingShelves(): Shelf[] {
     });
     return found.map(toBook);
   };
-  const read = (ids: string[]) =>
-    inSeriesOrder(take((r) => r.shelf === 'read' && ids.includes(r.id)).sort(byReadDesc));
+  const read = (ids: string[]) => take((r) => r.shelf === 'read' && ids.includes(r.id));
+  const inOrder = (ids: string[]) => read(ids).sort((a, b) => place(ids, a) - place(ids, b));
 
   return [
     { label: 'Currently reading', books: take((r) => r.shelf === 'currently-reading').sort(byAddedDesc) },
-    { label: 'Favorites', books: take((r) => r.favorite).sort(byReadDesc) },
-    { label: 'Plays', books: [...read(PLAYS), ...MORE_PLAYS.map(extra)] },
-    { label: 'Short stories & novelettes', books: [...read(STORIES), ...MORE_STORIES.map(extra)] },
-    { label: 'Science fiction & fantasy', books: read(SCIFI) },
-    { label: 'Novels', books: read(NOVELS) },
-    { label: 'Philosophy & religion', books: read(PHILOSOPHY) },
-    { label: 'Science, essays & nonfiction', books: read(NONFICTION) },
+    { label: 'Favorites', books: take((r) => r.favorite).sort(byAuthor) },
+    { label: 'Plays', books: [...read(PLAYS), ...MORE_PLAYS.map(extra)].sort(byAuthor) },
+    { label: 'Short stories & novelettes', books: [...read(STORIES), ...MORE_STORIES.map(extra)].sort(byAuthor) },
+    { label: 'Science fiction & fantasy', books: read(SCIFI).sort(byAuthor) },
+    { label: 'Novels', books: read(NOVELS).sort(byAuthor) },
+    { label: 'Philosophy & religion', books: inOrder(PHILOSOPHY) },
+    { label: 'Science, essays & nonfiction', books: inOrder(NONFICTION) },
     // Last, being the longest by far.
-    { label: 'Poetry', books: [...read(POETRY), ...MORE_POETRY.map(extra)] },
+    { label: 'Poetry', books: [...read(POETRY), ...MORE_POETRY.map(extra)].sort(byAuthor) },
     // Newly imported books wait here until they're given a shelf.
     { label: 'Miscellany', books: take((r) => r.shelf === 'read').sort(byReadDesc) },
   ].filter((s) => s.books.length > 0);
