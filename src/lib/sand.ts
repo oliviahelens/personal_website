@@ -374,7 +374,7 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
       top.stroke();
     }
     top.restore();
-    const which = spell();
+    const which = chance(); // painted, so it stays the same letter
     letter(l + box * 0.31, t + box * 0.25, box * 0.52, ground, which);
     letter(l + box * 0.29, t + box * 0.24, box * 0.52, paper, which);
     top.strokeStyle = gold;
