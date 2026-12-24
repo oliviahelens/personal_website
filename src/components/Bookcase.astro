@@ -16,8 +16,45 @@ const hash = (s: string) => {
   return (h ^ (h >>> 13)) >>> 0;
 };
 
-// For books with no cover to sample.
-const CLOTH: [number, number, number][] = [[69, 115, 101], [122, 52, 44], [58, 68, 92], [140, 106, 56]];
+type RGB = [number, number, number];
+const hex = (s: string): RGB => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)) as RGB;
+
+// Binding colours from Mucha's Summer, the painting on the home page. Each
+// spine takes the one nearest its cover, so the shelf keeps the covers' mix of
+// colours but reads as one picture.
+const DARKS = ['#4f2733', '#6f3930', '#56453a', '#3f4b38', '#2f4c4f'].map(hex); // hair, outlines, stems, water
+const LIGHTS = ['#efdfb7', '#e9c599', '#c5d5ba', '#d9cdc4'].map(hex); // drapery, skin, sky
+const COLOURS = [
+  '#d3382d', '#ad4537', '#cd8060', // poppies, turning leaves
+  '#f3c583', '#d3a261', '#a17e55', // sunset, bronze
+  '#8a8861', '#5f7350', '#457365', // leaves
+  '#a9c4b8', '#93b0b8', '#4f7480', // sky, water
+  '#9b7f93', '#6d4a63', '#a5776f', // rock, shadowed grass
+].map(hex);
+
+// OKLab, where distance is close to how different two colours look.
+const lab = (rgb: number[]) => {
+  const [r, g, b] = rgb.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  const l = Math.cbrt(0.4122 * r + 0.5363 * g + 0.0815 * b);
+  const m = Math.cbrt(0.2119 * r + 0.6807 * g + 0.1074 * b);
+  const s = Math.cbrt(0.0883 * r + 0.2817 * g + 0.63 * b);
+  return [0.2105 * l + 0.7936 * m - 0.0041 * s, 1.978 * l - 2.4286 * m + 0.4506 * s, 0.0259 * l + 0.7828 * m - 0.8087 * s];
+};
+
+const binding = (cover: RGB | null, h: number): RGB => {
+  const any = (set: RGB[]) => set[(h >>> 16) % set.length];
+  if (!cover) return any([...COLOURS, ...DARKS]);
+  const [L, A, B] = lab(cover);
+  const chroma = Math.hypot(A, B);
+  // Near-black, near-white and grey covers have no hue to match, so vary them.
+  if (L < 0.3 || (L < 0.6 && chroma < 0.03)) return any(DARKS);
+  if (chroma < 0.03) return any(LIGHTS);
+  const far = (c: RGB) => {
+    const [l, a, b] = lab(c);
+    return 0.4 * (l - L) ** 2 + 3 * ((a - A) ** 2 + (b - B) ** 2);
+  };
+  return [...COLOURS, ...DARKS, ...LIGHTS].reduce((best, c) => (far(c) < far(best) ? c : best));
+};
 
 const luminance = (rgb: number[]) => {
   const [r, g, b] = rgb.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
@@ -26,12 +63,12 @@ const luminance = (rgb: number[]) => {
 
 const cases = shelves.map(({ label, books }) => ({ label, spines: books.map((book) => {
   const h = hash(book.link);
-  const rgb = book.spine ?? CLOTH[h % CLOTH.length];
+  const rgb = binding(book.spine, h);
   // Curly quotes turn sideways in vertical text, so spines use straight ones.
   const short = (SPINE_TITLES[book.title] || book.title.replace(/\s*[(:].*$/, '') || book.title).replace(/[‘’]/g, "'");
   // Long titles run over two or three lines, on a taller, thicker spine.
   const lines = short.length <= 18 ? 1 : short.length <= 40 ? 2 : 3;
-  const width = Math.max(1.35 + ((h >>> 4) % 8) * 0.1, lines > 1 ? 0.55 + lines * 0.8 : 0);
+  const width = Math.max(1.15 + ((h >>> 4) % 8) * 0.08, lines > 1 ? 0.45 + lines * 0.8 : 0);
   return {
     book,
     short,
@@ -147,9 +184,11 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
   .bookcase {
     --row: 11.5rem; /* one shelf, board included */
     --board: 0.8rem;
-    --wood: #b98f5f;
-    --wood-dark: #8d6840;
-    --back: #ead9b5;
+    --wood: #8a6a52;
+    --wood-dark: #56453a;
+    /* The painting's sky, down to its sunset. */
+    --sky: #bcd0c0;
+    --dusk: #f0d9a8;
     margin: 2rem 0;
     border: solid var(--wood);
     border-width: 0 0.7rem;
@@ -158,7 +197,8 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
 
   /* The label sits on the board above its shelf, like a brass plate. */
   .bookcase h2 {
-    margin: 0;
+    position: relative; /* covers a rounding sliver under the shelf above */
+    margin: -1px 0 0;
     padding: 0.4rem 0 0.5rem;
     background: var(--wood);
     box-shadow: inset 0 -0.2rem var(--wood-dark);
@@ -168,9 +208,9 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
   .bookcase h2 span {
     display: inline-block;
     padding: 0.32rem 0.9rem;
-    border: 1px solid #8a6a24;
+    border: 1px solid #694d2e;
     border-radius: 2px;
-    background: linear-gradient(#e9cf86, #cfae58);
+    background: linear-gradient(#f3c583, #d3a261);
     color: #33270c;
     font-size: 0.8rem;
     font-weight: 600;
@@ -184,14 +224,15 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
     display: flex;
     flex-wrap: wrap;
     background: repeating-linear-gradient(
-      var(--back) 0 calc(var(--row) - var(--board)),
+      var(--sky) 0,
+      var(--dusk) calc(var(--row) - var(--board)),
       var(--wood) calc(var(--row) - var(--board)) calc(var(--row) - 0.2rem),
       var(--wood-dark) calc(var(--row) - 0.2rem) var(--row)
     );
   }
-  :global(:root[data-theme='dark']) .bookcase { --wood: #5c4529; --wood-dark: #3a2b19; --back: #2a2519; }
+  :global(:root[data-theme='dark']) .bookcase { --wood: #56453a; --wood-dark: #33271f; --sky: #22312f; --dusk: #40331f; }
   @media (prefers-color-scheme: dark) {
-    :global(:root:not([data-theme='light'])) .bookcase { --wood: #5c4529; --wood-dark: #3a2b19; --back: #2a2519; }
+    :global(:root:not([data-theme='light'])) .bookcase { --wood: #56453a; --wood-dark: #33271f; --sky: #22312f; --dusk: #40331f; }
   }
 
   /* Books stretch a touch so each shelf is full; the last one is left loose. */
@@ -241,15 +282,11 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
       padding: 0.7rem;
       border: 0;
       background: var(--wood);
-      color: #1d1608;
+      color: #fffbec;
       font: inherit;
       font-size: 0.9rem;
       cursor: pointer;
     }
-    :global(:root[data-theme='dark']) .show-all { color: #fffbec; }
-  }
-  @media (max-width: 48rem) and (prefers-color-scheme: dark) {
-    :global(:root:not([data-theme='light'])) .show-all { color: #fffbec; }
   }
 
   .pulled {
