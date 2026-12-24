@@ -235,8 +235,9 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
     blowing = true;
   }
 
-  // New writing arrives on the wind, from the side the page turned from, and
-  // comes into focus strip by strip as the sand settles there.
+  // New writing arrives on the wind, from the side the page turned from. The page
+  // itself comes up slowly under the settling sand, all of it at once, and each
+  // grain goes in its own time, so that no edge is ever seen to cross it.
   const arriving = new Set<Side>();
   function arrive(side: Side, { canvas, dust, leaf }: Made, wind: number, after: number) {
     const now = performance.now() + after;
@@ -246,38 +247,36 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
     // Worked out only just before it is needed, so that nothing waits on it.
     const lift = () => dust.map(({ x, y, colour }): Flight => {
       const along = wind > 0 ? x / canvas.width : 1 - x / canvas.width;
+      const from = now + along * 260 + Math.random() * 400;
+      const long = 480 + Math.random() * 480;
       return {
         x: shift + x - wind * (70 + Math.random() * 230) * k, y: y + (Math.random() - 0.7) * 150 * k, u: shift + x, v: y,
-        kx: 0, ky: (Math.random() - 0.6) * 50 * k, from: now + along * 420 + Math.random() * 260, long: 520 + Math.random() * 520, colour,
-        until: now + along * 420 + 1330,
+        kx: 0, ky: (Math.random() - 0.6) * 50 * k, from, long, colour, until: from + long + 60 + Math.random() * 440,
       };
     });
-    const strips = 40;
-    const steps = 9;
-    const shown = new Uint8Array(strips);
+    const onto = canvases[side];
+    let laid = 0;
     const each = (time: number) => {
       if (!gust.flights.length && time > now - 110) gust.flights = lift();
-      const onto = canvases[side];
-      if (time < now + 600) return;
-      if (onto.width !== canvas.width || onto.height !== canvas.height) [onto.width, onto.height] = [canvas.width, canvas.height];
-      const pen = onto.getContext('2d', { willReadFrequently: true })!;
-      for (let i = 0; i < strips; i++) {
-        const along = (wind > 0 ? i + 1 : strips - i) / strips;
-        const step = Math.min(steps, Math.floor(((time - now - along * 420 - 640) / 640) * steps));
-        if (step <= shown[i]) continue;
-        shown[i] = step;
-        const x = Math.round((i / strips) * canvas.width);
-        const w = Math.round(((i + 1) / strips) * canvas.width) - x;
-        pen.clearRect(x, 0, w, canvas.height);
-        pen.globalAlpha = step / steps;
-        pen.drawImage(canvas, x, 0, w, canvas.height, x, 0, w, canvas.height);
+      if (time < now + 640) return;
+      if (!laid) {
+        // Not while a leaf has still to come down on this side, however late it is.
+        if (turning.some((l) => (l.way === 1 ? 'left' : 'right') === side)) return;
+        onto.style.opacity = '0';
+        copy(canvas, onto);
+        laid = time;
+        const late = Math.max(0, time - now - 700);
+        for (const g of gust.flights) g.until! += late;
+        gust.end += late;
       }
-      pen.globalAlpha = 1;
+      const part = Math.min(1, (time - laid) / 860);
+      onto.style.opacity = String(part * part * (3 - 2 * part));
     };
     const gust: Gust = {
-      flights: [], each, end: now + 1760,
+      flights: [], each, end: now + 2040,
       land() {
         arriving.delete(side);
+        onto.style.opacity = '';
         lay(side, { canvas, dust, leaf });
       },
     };
