@@ -1,0 +1,350 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base
+  title="Starlings — Olivia H. Scharfman"
+  description="A murmuration at dusk: a thousand starlings, each minding only its seven nearest neighbours, and a hawk."
+>
+  <h1>Starlings</h1>
+
+  <div class="flock">
+    <canvas id="flock" role="img" aria-label="A flock of starlings turning over a marsh at dusk"></canvas>
+    <div class="ways">
+      <label>Closeness <input type="range" data-rule="close" min="0" max="2" step="0.02" value="1" /></label>
+      <label>Elbow room <input type="range" data-rule="room" min="0" max="2" step="0.02" value="1" /></label>
+      <label>Agreement <input type="range" data-rule="agree" min="0" max="2" step="0.02" value="1" /></label>
+      <button type="button" id="hold">Pause</button>
+    </div>
+  </div>
+</Base>
+
+<style>
+  .flock {
+    --high: #cfd8c9;
+    --mid: #f3e3bd;
+    --low: #eab27a;
+    --glow: #d9705a;
+    --halo: #f6e6c0;
+    --sun: #b42f2c;
+    --bird: #2b2b1b;
+    --land: #5c6a50;
+    --reed: #34371f;
+    margin: 1.75rem 0 1.5rem;
+  }
+  :global(:root[data-theme='dark']) .flock { --high: #2f4a4c; --mid: #7d8167; --low: #c98f58; --glow: #a8483a; --halo: #e3a860; --sun: #e56461; --bird: #0d0e06; --land: #29362b; --reed: #0f1008; }
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme='light'])) .flock { --high: #2f4a4c; --mid: #7d8167; --low: #c98f58; --glow: #a8483a; --halo: #e3a860; --sun: #e56461; --bird: #0d0e06; --land: #29362b; --reed: #0f1008; }
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: clamp(380px, 66vh, 620px);
+    border-radius: 2px;
+    touch-action: pan-y;
+    cursor: none;
+  }
+  .ways {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.7rem 1.4rem;
+    margin-top: 1rem;
+    font-size: 0.88rem;
+    color: var(--muted);
+  }
+  label { display: inline-flex; align-items: center; gap: 0.55rem; }
+  input { width: 5.6rem; accent-color: var(--accent); cursor: pointer; }
+  button {
+    margin-left: auto;
+    font: inherit;
+    font-size: 0.82rem;
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    padding: 0.28rem 0.7rem;
+    cursor: pointer;
+  }
+  button:hover { color: var(--fg); border-color: var(--muted); }
+  @media (max-width: 48rem) {
+    label { width: 100%; justify-content: space-between; }
+    input { width: 62%; }
+    button { margin: 0; }
+  }
+</style>
+
+<script>
+  import { Flock } from '../lib/flock';
+
+  const canvas = document.querySelector<HTMLCanvasElement>('#flock')!;
+  const top = canvas.getContext('2d')!;
+  const button = document.querySelector<HTMLButtonElement>('#hold')!;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const scene = document.createElement('canvas');
+  const reeds = document.createElement('canvas');
+  const birds = document.createElement('canvas');
+  const pen = birds.getContext('2d')!;
+
+  const far = 74; // from the eye to the middle of the flock
+  const high = 27; // from the middle of the picture to the top, out there
+  const shore = 0.84; // where the water starts
+  let [w, h, dpr, unit] = [1, 1, 1, 1];
+  let flock: Flock;
+  let bird = '#000';
+
+  const random = (seed: number) => () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+
+  function paint() {
+    const style = getComputedStyle(canvas);
+    const c = (name: string) => style.getPropertyValue(`--${name}`).trim();
+    bird = c('bird');
+    for (const one of [scene, reeds, birds]) [one.width, one.height] = [canvas.width, canvas.height];
+    const chance = random(20);
+    const p = scene.getContext('2d')!;
+    p.scale(dpr, dpr);
+    const line = h * shore;
+    const sky = p.createLinearGradient(0, 0, 0, line);
+    for (const [at, name] of [[0, 'high'], [0.5, 'mid'], [0.82, 'low'], [1, 'glow']] as const) sky.addColorStop(at, c(name));
+    p.fillStyle = sky;
+    p.fillRect(0, 0, w, line + 1);
+    const [sx, sy, sr] = [w * 0.71, line - h * 0.052, h * 0.043];
+    const halo = p.createRadialGradient(sx, sy, sr * 0.6, sx, sy, sr * 7);
+    halo.addColorStop(0, c('halo'));
+    halo.addColorStop(1, c('halo') + '00');
+    p.globalAlpha = 0.55;
+    p.fillStyle = halo;
+    p.fillRect(0, 0, w, line);
+    p.globalAlpha = 1;
+    p.fillStyle = c('sun');
+    p.beginPath();
+    p.arc(sx, sy, sr, 0, 7);
+    p.fill();
+    // Long bars of cloud, low down.
+    p.fillStyle = c('glow');
+    for (let i = 0; i < 9; i++) {
+      const [x, y, long] = [chance() * w, line * (0.6 + chance() * 0.33), w * (0.1 + chance() * 0.24)];
+      p.globalAlpha = 0.1 + chance() * 0.14;
+      p.beginPath();
+      p.ellipse(x, y, long, h * (0.003 + chance() * 0.006), 0, 0, 7);
+      p.fill();
+    }
+    // Two lines of far trees.
+    for (const [alpha, size, step] of [[0.45, 0.032, 5], [0.95, 0.02, 3]]) {
+      p.globalAlpha = alpha;
+      p.fillStyle = c('land');
+      p.beginPath();
+      p.moveTo(0, line + 1);
+      const [a, b] = [chance() * 9, chance() * 9];
+      for (let x = 0; x <= w + step; x += step) p.lineTo(x, line - h * size * (0.55 + 0.3 * Math.sin(x / 90 + a) + 0.2 * Math.sin(x / 31 + b)) - chance() * h * 0.007);
+      p.lineTo(w + 9, line + 1);
+      p.fill();
+    }
+    // Water: the same sky, upside down and squeezed.
+    p.globalAlpha = 1;
+    p.setTransform(1, 0, 0, 1, 0, 0);
+    const deep = canvas.height - line * dpr;
+    p.save();
+    p.translate(0, line * dpr);
+    p.scale(1, -1);
+    p.drawImage(scene, 0, line * dpr * 0.4, canvas.width, line * dpr * 0.6, 0, -deep, canvas.width, deep);
+    p.restore();
+    p.scale(dpr, dpr);
+    p.fillStyle = c('high');
+    for (let i = 0; i < 70; i++) {
+      const down = chance() ** 1.4;
+      p.globalAlpha = 0.12 + chance() * 0.2;
+      p.fillRect(chance() * w - 30, line + 1 + down * (h - line), 15 + chance() * w * 0.12 * (0.3 + down), 0.6 + down);
+    }
+    p.globalAlpha = 1;
+
+    const r = reeds.getContext('2d')!;
+    r.scale(dpr, dpr);
+    r.strokeStyle = r.fillStyle = c('reed');
+    r.lineCap = 'round';
+    for (let i = 0; i < w / 4.2; i++) {
+      const x = chance() * w;
+      const thick = Math.abs(x / w - 0.42) * 1.7 + 0.12;
+      if (chance() > thick) continue;
+      const [tall, lean] = [h * (0.05 + chance() * 0.17 * Math.min(1, thick)), (chance() - 0.4) * h * 0.05];
+      const [tx, ty] = [x + lean, h - tall];
+      r.lineWidth = 0.8 + chance() * 0.9;
+      r.beginPath();
+      r.moveTo(x, h + 2);
+      r.quadraticCurveTo(x + lean * 0.2, h - tall * 0.6, tx, ty);
+      r.stroke();
+      const turn = Math.atan2(-tall * 0.4, lean * 0.8);
+      if (chance() < 0.3) {
+        r.beginPath();
+        r.ellipse(tx, ty, h * 0.013, h * 0.0034, turn, 0, 7);
+        r.fill();
+      } else if (chance() < 0.5) {
+        r.beginPath();
+        r.moveTo(x + lean * 0.35, h - tall * 0.45);
+        r.quadraticCurveTo(x + lean + tall * 0.12, h - tall * 0.8, x + lean + tall * 0.34 * Math.sign(lean || 1), h - tall * 0.62);
+        r.stroke();
+      }
+    }
+  }
+
+  function measure() {
+    const box = canvas.getBoundingClientRect();
+    [w, h, dpr] = [box.width, box.height, Math.min(devicePixelRatio || 1, 2)];
+    [canvas.width, canvas.height] = [Math.round(w * dpr), Math.round(h * dpr)];
+    unit = ((h * dpr) / 2 / high) * far;
+    const wide = (high * w) / h;
+    if (!flock) flock = new Flock(w < 520 ? 900 : 1800, wide, high);
+    else flock.wide = wide;
+    paint();
+    draw();
+  }
+
+  // One bird: a head, a tail and two wings, banked into its turn.
+  function shape(x: number, y: number, z: number, vx: number, vy: number, vz: number, ax: number, ay: number, az: number, beat: number, size: number) {
+    const rate = Math.hypot(vx, vy, vz) || 1;
+    const [fx, fy, fz] = [vx / rate, vy / rate, vz / rate];
+    // Lift points up and into the turn; a wing lies across it.
+    const [lx, ly, lz] = [ax, ay + 16, az];
+    let [rx, ry, rz] = [fy * lz - fz * ly, fz * lx - fx * lz, fx * ly - fy * lx];
+    const span = Math.hypot(rx, ry, rz) || 1;
+    [rx, ry, rz] = [rx / span, ry / span, rz / span];
+    const [ux, uy, uz] = [ry * fz - rz * fy, rz * fx - rx * fz, rx * fy - ry * fx];
+    const lift = Math.sin(beat) * 0.75 + 0.1;
+    const [out, up] = [size * Math.cos(lift), size * Math.sin(lift)];
+    const [cx, cy] = [canvas.width / 2, (h * dpr) / 2];
+    const put = (along: number, side: number, rise: number, first = false) => {
+      const k = unit / Math.max(8, far + z + fz * along + rz * side - uz * rise);
+      const [px, py] = [cx + (x + fx * along + rx * side - ux * rise) * k, cy - (y + fy * along + ry * side - uy * rise) * k];
+      if (first) pen.moveTo(px, py);
+      else pen.lineTo(px, py);
+    };
+    put(size * 0.62, 0, 0, true);
+    put(size * 0.2, out * 0.45, up * 0.5);
+    put(-size * 0.22, out, up);
+    put(-size * 0.14, out * 0.3, up * 0.3);
+    put(-size * 0.6, size * 0.13, 0);
+    put(-size * 0.6, -size * 0.13, 0);
+    put(-size * 0.14, -out * 0.3, up * 0.3);
+    put(-size * 0.22, -out, up);
+    put(size * 0.2, -out * 0.45, up * 0.5);
+  }
+
+  function draw() {
+    const { p, v, a, beat, count, hawk } = flock;
+    pen.clearRect(0, 0, birds.width, birds.height);
+    pen.fillStyle = bird;
+    // Paler the further off, in a few layers from the back.
+    const layers = 5;
+    for (let layer = layers - 1; layer >= 0; layer--) {
+      pen.globalAlpha = 0.95 - layer * 0.1;
+      pen.beginPath();
+      for (let i = 0; i < count; i++) {
+        const o = i * 3;
+        const z = p[o + 2];
+        if (Math.max(0, Math.min(layers - 1, Math.floor((z + 22) / 9))) !== layer) continue;
+        shape(p[o], p[o + 1], z, v[o], v[o + 1], v[o + 2], a[o], a[o + 1], a[o + 2], beat[i], 0.5);
+      }
+      pen.fill();
+    }
+    pen.globalAlpha = 1;
+    if (hawk.on || hawk.p[1] < high * 2) {
+      pen.beginPath();
+      const [vx, vy, vz] = hawk.v;
+      shape(hawk.p[0], hawk.p[1], hawk.p[2] - 6, vx + (Math.abs(vx) < 1 ? 1 : 0), vy, vz - 3, 0, 0, 0, Math.sin(flock.time * 2.2) * 0.5 + (Math.hypot(vx, vy) > 25 ? 0.6 : 0), 1.9);
+      pen.fill();
+    }
+    const line = Math.round(h * shore * dpr);
+    top.drawImage(scene, 0, 0);
+    top.drawImage(birds, 0, 0);
+    const deep = canvas.height - line;
+    top.save();
+    top.beginPath();
+    top.rect(0, line, canvas.width, deep);
+    top.clip();
+    top.globalAlpha = 0.3;
+    top.translate(0, line);
+    top.scale(1, -1);
+    top.drawImage(birds, 0, 0, canvas.width, line, 0, -deep, canvas.width, deep);
+    top.restore();
+    top.drawImage(reeds, 0, 0);
+  }
+
+  // The hawk goes where you point, and leaves when you do.
+  let leaving = 0;
+  function call(e: PointerEvent) {
+    const box = canvas.getBoundingClientRect();
+    const { hawk } = flock;
+    hawk.to = [((e.clientX - box.left) / w - 0.5) * 2 * flock.wide, Math.max(-high * 0.6, (0.5 - (e.clientY - box.top) / h) * 2 * high), 0];
+    // Among them, not in front of them.
+    const { p, count } = flock;
+    let [sum, all] = [0, 0];
+    for (let i = 0; i < count; i++) {
+      const weight = 1 / (20 + (p[i * 3] - hawk.to[0]) ** 2 + (p[i * 3 + 1] - hawk.to[1]) ** 2);
+      sum += p[i * 3 + 2] * weight;
+      all += weight;
+    }
+    hawk.to[2] = sum / all;
+    if (!hawk.on) {
+      const side = hawk.to[0] < 0 ? -1 : 1;
+      if (Math.abs(hawk.p[0]) > flock.wide || hawk.p[1] > high) {
+        hawk.p = [hawk.to[0] + side * 14, high * 1.25, hawk.to[2]];
+        hawk.v = [-side * 8, -20, 0];
+      }
+      hawk.on = true;
+    }
+    clearTimeout(leaving);
+    if (e.pointerType !== 'mouse') leaving = window.setTimeout(leave, 2600);
+  }
+  function leave() {
+    flock.hawk.on = false;
+  }
+  canvas.addEventListener('pointermove', call);
+  canvas.addEventListener('pointerdown', call);
+  canvas.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && leave());
+
+  for (const input of document.querySelectorAll<HTMLInputElement>('[data-rule]')) {
+    const set = () => (flock.rules[input.dataset.rule as 'close' | 'room' | 'agree'] = Number(input.value));
+    input.addEventListener('input', set);
+    requestAnimationFrame(set); // a browser may remember where they were left
+  }
+
+  let [playing, seen, last, owed] = [!still, true, 0, 0];
+  function frame(now: number) {
+    if (!playing || !seen) return void (last = 0);
+    requestAnimationFrame(frame);
+    owed = Math.min(0.05, owed + (last ? (now - last) / 1000 : 0));
+    last = now;
+    const due = owed >= 1 / 60 - 0.001;
+    for (; owed >= 1 / 60 - 0.001; owed -= 1 / 60) flock.step(1 / 60);
+    if (due) draw();
+  }
+  const go = () => last || requestAnimationFrame(frame);
+  const label = () => (button.textContent = playing ? 'Pause' : 'Play');
+  button.addEventListener('click', () => {
+    playing = !playing;
+    label();
+    go();
+  });
+  new IntersectionObserver(([e]) => {
+    seen = e.isIntersecting;
+    go();
+  }).observe(canvas);
+  new ResizeObserver(() => {
+    const box = canvas.getBoundingClientRect();
+    if (Math.abs(box.width - w) > 1 || Math.abs(box.height - h) > 1) measure();
+  }).observe(canvas);
+  const redo = () => {
+    paint();
+    draw();
+  };
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redo);
+  new MutationObserver(redo).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  measure();
+  for (let i = 0; i < 150; i++) flock!.step(1 / 60); // already in the air
+  draw();
+  label();
+  go();
+</script>
