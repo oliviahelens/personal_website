@@ -2,7 +2,7 @@
 // and may run a little above and below it.
 type Random = () => number;
 type Point = [number, number];
-export type Inks = { ink: string; red: string; gold: string; green: string; blue: string; paper: string };
+export type Inks = { ink: string; red: string; gold: string; green: string; blue: string; rose: string; paper: string };
 export type Sky = { stars: [x: number, y: number, brightness: number][]; lines: [number, number][] }[];
 export type Plate = (top: CanvasRenderingContext2D, chance: Random, inks: Inks, sky: Sky) => void;
 
@@ -356,7 +356,7 @@ const snow: Plate = (top, chance, { ink, blue, paper }) => {
 };
 
 // ---------- circles in the gaps between circles, for ever
-const circles: Plate = (top, chance, { ink, red, gold, green, blue, paper }) => {
+const circles: Plate = (top, chance, { ink, red, gold, green, blue, rose, paper }) => {
   type Circle = [k: number, x: number, y: number]; // curvature, and the middle times the curvature
   const fine = top.lineWidth;
   const r = 0.34 + chance() * 0.32;
@@ -365,7 +365,7 @@ const circles: Plate = (top, chance, { ink, red, gold, green, blue, paper }) => 
   // Three circles that touch have two that touch them all; the sum of the pair is simple.
   const across = (p: Circle, q: Circle, s: Circle, not: Circle) => p.map((v, i) => 2 * (v + q[i] + s[i]) - not[i]) as Circle;
   const c: Circle = [a[0] + b[0] - 1, a[1] + b[1], 2];
-  const paints = [red, gold, green, blue, ink];
+  const paints = [red, gold, blue, green, rose];
   const offset = Math.floor(chance() * 5);
   top.save();
   top.rotate(chance() * TAU);
@@ -405,7 +405,7 @@ const circles: Plate = (top, chance, { ink, red, gold, green, blue, paper }) => 
 };
 
 // ---------- a Julia set, in contours, like the map of an island
-const island: Plate = (top, chance, { ink, red, gold, green, blue }) => {
+const island: Plate = (top, chance, { ink, red, gold, green, blue, rose, paper }) => {
   const [cx, cy] = pick(chance, [[-0.4, 0.6], [0.285, 0.01], [-0.8, 0.156], [-0.7269, 0.1889], [-0.123, 0.745], [-0.835, -0.2321], [0.355, 0.355], [-0.162, 1.04]] as const);
   const m = top.getTransform();
   const scale = Math.hypot(m.a, m.b);
@@ -428,7 +428,7 @@ const island: Plate = (top, chance, { ink, red, gold, green, blue }) => {
       }
       deep[j * w + i] = n >= 90 ? -1 : n - Math.log2(Math.log(x * x + y * y) / Math.log(400));
     }
-  const washes = [blue, mix(blue, green, 0.5), green, gold, mix(gold, red, 0.5), red].map(rgb);
+  const washes = [blue, mix(blue, paper, 0.45), mix(gold, paper, 0.4), gold, rose, red].map(rgb);
   const line = rgb(ink);
   for (let j = 1; j < h - 1; j++)
     for (let i = 1; i < w - 1; i++) {
@@ -451,7 +451,7 @@ const island: Plate = (top, chance, { ink, red, gold, green, blue }) => {
 };
 
 // ---------- a strip of paper folded in half twelve times, and opened
-const dragon: Plate = (top, chance, { ink, red, gold, green, blue }) => {
+const dragon: Plate = (top, chance, { red, gold, green, blue, rose }) => {
   let [x, y, way] = [0, 0, 0];
   const p: Point[] = [[0, 0]];
   for (let i = 1; i <= 4096; i++) {
@@ -468,7 +468,7 @@ const dragon: Plate = (top, chance, { ink, red, gold, green, blue }) => {
     const [u, v] = [(a - (x0 + x1) / 2) * scale, (b - (y0 + y1) / 2) * scale];
     return flat ? [v, u] : [u, v];
   };
-  const paints = chance() < 0.5 ? [green, gold, red, ink] : [blue, green, gold, red];
+  const paints = chance() < 0.5 ? [blue, gold, rose, red] : [green, blue, gold, red];
   const fine = top.lineWidth;
   for (let part = 0; part < 4; part++) {
     top.beginPath();

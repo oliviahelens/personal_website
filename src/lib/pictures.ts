@@ -33,7 +33,7 @@ export function gather(list: Record<Kind, string[]>, first: number) {
 }
 
 export function more(count = 1) {
-  for (; count > 0 && waiting.length && busy < 6; count--) {
+  for (; count > 0 && waiting.length && busy < 12; count--) {
     const [kind, src] = waiting.pop()!;
     const image = new Image();
     image.src = src;
@@ -55,7 +55,7 @@ export function pictures(layout: number, small: boolean, chance: () => number) {
     const taken = chance() < (small ? 0.75 : 0.72) ? from.splice(0, many ? 6 : 1) : [];
     from.push(...taken);
     given.set(layout, taken);
-    more(taken.length || 1);
+    more(taken.length + 2);
   }
   return given.get(layout)!;
 }

@@ -319,7 +319,7 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
   top.fillText(power, x + long + 1, tall * 0.078 - type * 0.38);
 
   const size = Math.max(5.4, wide / 46); // a letter's height
-  if (chance() < 0.36) {
+  if (chance() < 0.44) {
     // A plate, in a gilded frame, with a line beneath to explain it.
     const [l, t, w, h]: Spot = [margin, tall * 0.115, wide - 2 * margin, tall * 0.735];
     for (const [inset, colour, thick] of [[0, gold, 1.6], [3.5, ink, 0.6]] as const) {
@@ -346,7 +346,7 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
   const across = (wide - 2 * margin - gutter * (columns - 1)) / columns;
   const row = size * 2.1;
   const [head, rows] = [tall * 0.125, Math.floor((tall * 0.8) / row)];
-  const pictured = chance() < 0.3 ? Math.floor(chance() * columns) : -1;
+  const pictured = chance() < 0.42 ? Math.floor(chance() * columns) : -1;
   const breadth = across * (columns === 1 ? 0.86 : 1);
   const deep = Math.ceil((breadth * 1.1) / row) + 1;
   const start = 7 + Math.floor(chance() * (rows - deep - 11));
@@ -418,18 +418,19 @@ export function grains(canvas: HTMLCanvasElement, colours: number[][], spacing: 
   if (w < 1 || h < 1) return [];
   const { data } = canvas.getContext('2d', { willReadFrequently: true })!.getImageData(left, top, w, h);
   const found: Grain[] = [];
+  const few = colours.length - tones.length;
   for (let y = 0; y < h; y += spacing)
     for (let x = 0; x < w; x += spacing) {
       const i = (y * w + x) * 4;
       if (data[i + 3] < 110) continue;
       let [colour, least] = [0, Infinity];
       // Mostly one of the book's few inks; a picture may have any colour.
-      for (let n = 0; n < 6; n++) {
+      for (let n = 0; n < few; n++) {
         const c = colours[n];
         const off = Math.abs(c[0] - data[i]) + Math.abs(c[1] - data[i + 1]) + Math.abs(c[2] - data[i + 2]);
         if (off < least) [colour, least] = [n, off];
       }
-      if (least > 45) colour = 6 + 36 * tone(data[i]) + 6 * tone(data[i + 1]) + tone(data[i + 2]);
+      if (least > 45) colour = few + 36 * tone(data[i]) + 6 * tone(data[i + 1]) + tone(data[i + 2]);
       found.push({ x: left + x, y: top + y, colour });
     }
   return found;

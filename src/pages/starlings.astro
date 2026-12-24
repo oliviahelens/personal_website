@@ -20,20 +20,25 @@ import Base from '../layouts/Base.astro';
 
 <style>
   .flock {
-    --high: #cfd8c9;
-    --mid: #f3e3bd;
-    --low: #eab27a;
-    --glow: #d9705a;
-    --halo: #f6e6c0;
-    --sun: #b42f2c;
-    --bird: #2b2b1b;
-    --land: #5c6a50;
-    --reed: #34371f;
+    /* The sky, water and poppies of Mucha's Summer. */
+    --high: #98b4bb;
+    --upper: #aec8bc;
+    --mid: #e6e3c0;
+    --low: #f4c385;
+    --glow: #e6a386;
+    --halo: #f8dab2;
+    --cloud: #f5ecd0;
+    --sun: #d23a2f;
+    --bird: #3a261f;
+    --far: #b98772;
+    --land: #7f8d6f;
+    --water: #888866;
+    --reed: #43452b;
     margin: 1.75rem 0 1.5rem;
   }
-  :global(:root[data-theme='dark']) .flock { --high: #2f4a4c; --mid: #7d8167; --low: #c98f58; --glow: #a8483a; --halo: #e3a860; --sun: #e56461; --bird: #0d0e06; --land: #29362b; --reed: #0f1008; }
+  :global(:root[data-theme='dark']) .flock { --high: #2c464e; --upper: #4a6a6a; --mid: #8f9074; --low: #c98f52; --glow: #a9594a; --halo: #e0a45e; --cloud: #a9a284; --sun: #e0513f; --bird: #120c09; --far: #6e443c; --land: #37412f; --water: #3c4636; --reed: #14140b; }
   @media (prefers-color-scheme: dark) {
-    :global(:root:not([data-theme='light'])) .flock { --high: #2f4a4c; --mid: #7d8167; --low: #c98f58; --glow: #a8483a; --halo: #e3a860; --sun: #e56461; --bird: #0d0e06; --land: #29362b; --reed: #0f1008; }
+    :global(:root:not([data-theme='light'])) .flock { --high: #2c464e; --upper: #4a6a6a; --mid: #8f9074; --low: #c98f52; --glow: #a9594a; --halo: #e0a45e; --cloud: #a9a284; --sun: #e0513f; --bird: #120c09; --far: #6e443c; --land: #37412f; --water: #3c4636; --reed: #14140b; }
   }
   canvas {
     display: block;
@@ -107,7 +112,7 @@ import Base from '../layouts/Base.astro';
     p.scale(dpr, dpr);
     const line = h * shore;
     const sky = p.createLinearGradient(0, 0, 0, line);
-    for (const [at, name] of [[0, 'high'], [0.5, 'mid'], [0.82, 'low'], [1, 'glow']] as const) sky.addColorStop(at, c(name));
+    for (const [at, name] of [[0, 'high'], [0.24, 'upper'], [0.52, 'mid'], [0.8, 'low'], [1, 'glow']] as const) sky.addColorStop(at, c(name));
     p.fillStyle = sky;
     p.fillRect(0, 0, w, line + 1);
     const [sx, sy, sr] = [w * 0.71, line - h * 0.052, h * 0.043];
@@ -122,7 +127,30 @@ import Base from '../layouts/Base.astro';
     p.beginPath();
     p.arc(sx, sy, sr, 0, 7);
     p.fill();
-    // Long bars of cloud, low down.
+    // Drifts of cloud, each a heap of soft strokes, lit from beneath.
+    for (let i = 0; i < 9; i++) {
+      const y = line * (0.05 + 0.47 * ((i + chance() * 0.8) / 9));
+      const [x, long] = [chance() * w, w * (0.1 + chance() * 0.16)];
+      for (let k = 0; k < 60; k++) {
+        const u = chance() * 2 - 1;
+        const thick = h * 0.034 * (1 - u * u) * (0.35 + chance()) + 2;
+        const size = long * (0.1 + chance() * 0.2);
+        const soft = p.createRadialGradient(0, 0, 0, 0, 0, 1);
+        const colour = c(chance() < 0.16 ? 'low' : 'cloud');
+        soft.addColorStop(0, colour);
+        soft.addColorStop(0.45, colour + '99');
+        soft.addColorStop(1, colour + '00');
+        p.save();
+        p.translate(x + u * long, y - thick * (chance() * 1.2 - 0.3));
+        p.scale(size, thick);
+        p.globalAlpha = 0.13 + 0.12 * chance();
+        p.fillStyle = soft;
+        p.fillRect(-1, -1, 2, 2);
+        p.restore();
+      }
+    }
+    p.globalAlpha = 1;
+    // Long bars, low down.
     p.fillStyle = c('glow');
     for (let i = 0; i < 9; i++) {
       const [x, y, long] = [chance() * w, line * (0.6 + chance() * 0.33), w * (0.1 + chance() * 0.24)];
@@ -132,9 +160,9 @@ import Base from '../layouts/Base.astro';
       p.fill();
     }
     // Two lines of far trees.
-    for (const [alpha, size, step] of [[0.45, 0.032, 5], [0.95, 0.02, 3]]) {
+    for (const [name, alpha, size, step] of [['far', 0.6, 0.034, 5], ['land', 0.95, 0.02, 3]] as const) {
       p.globalAlpha = alpha;
-      p.fillStyle = c('land');
+      p.fillStyle = c(name);
       p.beginPath();
       p.moveTo(0, line + 1);
       const [a, b] = [chance() * 9, chance() * 9];
@@ -152,6 +180,11 @@ import Base from '../layouts/Base.astro';
     p.drawImage(scene, 0, line * dpr * 0.4, canvas.width, line * dpr * 0.6, 0, -deep, canvas.width, deep);
     p.restore();
     p.scale(dpr, dpr);
+    const depth = p.createLinearGradient(0, line, 0, h);
+    depth.addColorStop(0, c('water') + '22');
+    depth.addColorStop(1, c('water') + 'cc');
+    p.fillStyle = depth;
+    p.fillRect(0, line, w, h - line);
     p.fillStyle = c('high');
     for (let i = 0; i < 70; i++) {
       const down = chance() ** 1.4;
