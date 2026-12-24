@@ -400,6 +400,31 @@ a:hover {
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.2);
 }
 
+/* One artist's works: loose in the masonry, but on phones, where it is a single
+   column, a row to swipe through with the next work peeking in. --shape is a
+   work's width over its height. */
+.artist { display: contents; }
+@media (max-width: 36.5rem) {
+  .artist {
+    display: flex;
+    align-items: flex-end;
+    gap: 1rem;
+    margin: 0 -1.5rem 2rem;
+    padding: 0.5rem 1.5rem;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 1.5rem;
+    scrollbar-width: none;
+  }
+  .artist .artwork {
+    flex: none;
+    width: min(100vw - 5rem, 17rem * var(--shape, 1.5));
+    margin: 0;
+    scroll-snap-align: start;
+  }
+  .artist .artwork:only-child { width: min(100%, 26rem * var(--shape, 1.5)); }
+}
+
 /* Multi-panel sets (Mucha series, Cole cycles) shown as a small sub-grid. */
 .panels {
   display: grid;

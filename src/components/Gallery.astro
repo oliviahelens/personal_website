@@ -7,11 +7,22 @@ interface Props {
 }
 
 const { artworks } = Astro.props;
+
+// Each artist's works together: on phones they share a row that swipes sideways.
+const artists: Artwork[][] = [];
+for (const art of artworks) {
+  const last = artists.at(-1);
+  if (last?.[0].artist === art.artist) last.push(art);
+  else artists.push([art]);
+}
+const shape = (art: Artwork) => (!art.panels?.length && art.width && art.height ? `--shape: ${(art.width / art.height).toFixed(3)}` : undefined);
 ---
 {artworks.length > 0 && (
   <div class="gallery">
-    {artworks.map((art) => (
-      <figure class="artwork">
+    {artists.map((works) => (
+      <div class="artist">
+    {works.map((art) => (
+      <figure class="artwork" style={shape(art)}>
         {art.panels?.length ? (
           art.link ? (
             <a class="art-link" href={art.link}>
@@ -50,6 +61,8 @@ const { artworks } = Astro.props;
           <span class="art-meta">{art.artist}{art.date && `, ${art.date}`}</span>
         </figcaption>
       </figure>
+    ))}
+      </div>
     ))}
   </div>
 )}

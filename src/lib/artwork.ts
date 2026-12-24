@@ -10,8 +10,10 @@
 //   'met'/'aic' — a museum object, by id or search query (public domain).
 //   'wikipedia' — a work's Wikipedia article lead image.
 //   'direct'    — an exact image URL hosted elsewhere; nothing fetched at build.
-//   'local'     — a self-hosted image under /public (in-copyright works); shown
-//                 once the file exists.
+//   'local'     — a self-hosted image under /public; shown once the file exists.
+//                 Nearly everything is kept this way, so the page doesn't depend
+//                 on (or wait for) anyone else's server. `file` and `link` then
+//                 record where the picture came from.
 //
 // A work flagged `pending` (an unpinned Commons Category or a `resolve:` hint)
 // is tracked in favorites.ts but skipped here until a concrete file is filled in.
@@ -32,7 +34,8 @@ export interface Artwork extends Sized {
 export type Source = 'commons' | 'met' | 'aic' | 'wikipedia' | 'direct' | 'local' | 'link';
 
 export interface Panel {
-  file: string; // Commons File: title
+  file?: string; // Commons File: title
+  image?: string; // /public path, for a self-hosted set
   title?: string;
 }
 
@@ -47,7 +50,7 @@ export interface WorkRef {
   query?: string; // met / aic search text
   page?: string; // wikipedia article title
   image?: string; // direct URL, or /public path for local
-  panels?: Panel[]; // commons multi-panel set
+  panels?: Panel[]; // multi-panel set, on Commons or self-hosted
   link?: string;
   note?: string; // curatorial note, not rendered
   pending?: boolean; // exact file not pinned yet — tracked but not rendered
@@ -189,7 +192,7 @@ async function resolveCommons(work: WorkRef, artist: string): Promise<Artwork | 
       : (
           await Promise.all(
             (work.panels ?? []).map(async (p) => {
-              const r = await commonsThumb(p.file, 700);
+              const r = p.file ? await commonsThumb(p.file, 700) : null;
               return r ? { ...r, title: p.title || '' } : null;
             }),
           )
@@ -363,6 +366,14 @@ function findLocal(image: string): string | null {
 }
 
 function resolveLocal(work: WorkRef, artist: string): Artwork | null {
+  if (work.panels?.length) {
+    const panels = work.panels.flatMap((p) => {
+      const url = p.image && findLocal(p.image);
+      return url ? [{ ...localImage(url), title: p.title || '' }] : [];
+    });
+    if (!panels.length) return null;
+    return { title: work.title, artist, date: work.year || '', image: panels[0].image, link: work.link || '', source: '', panels };
+  }
   if (!work.image) return null;
   const url = findLocal(work.image);
   if (!url) {
