@@ -141,6 +141,23 @@ export function space(): Land {
       top.fillStyle = ground;
       top.fillRect(0, level, width, height - level);
 
+      // A faint grid on the ground, to turn and walk by. It ends where the land does.
+      top.lineWidth = Math.max(1, width / 900);
+      const GRID = WIDE / 11;
+      for (let i = 0; i <= 11; i++)
+        for (let j = 0; j < 11; j++)
+          for (const [from, to] of [[[i, j], [i, j + 1]], [[j, i], [j + 1, i]]]) {
+            let [a, b] = [from, to].map(([x, y]) => inView([x * GRID, y * GRID, 0]));
+            if (a[0] < NEAR && b[0] < NEAR) continue;
+            if (b[0] < NEAR) [a, b] = [b, a];
+            if (a[0] < NEAR) a = add(a, add(b, a, -1), (NEAR - a[0]) / (b[0] - a[0]));
+            top.strokeStyle = css(mix(rule, fg, 0.3), 0.55 * Math.exp(-Math.hypot((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) / 45));
+            top.beginPath();
+            top.moveTo(...onScreen(a));
+            top.lineTo(...onScreen(b));
+            top.stroke();
+          }
+
       const far = (s: Solid) => Math.hypot(s.x - me.x, s.y - me.y);
       const solids = [...all()].filter((s) => s.radius).sort((a, b) => far(b) - far(a));
       const shade = (out: Vector, base: RGB | null) => {

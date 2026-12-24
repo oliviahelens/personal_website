@@ -87,8 +87,6 @@ export function line(): Land {
       }
 
       let walk = 0;
-      if (hands.goal) walk = Math.max(-1, Math.min(1, hands.goal[0] * WIDE - me.x));
-      else if (hands.steer !== null) walk = Math.sign(hands.steer);
       if (hands.keys.has('ArrowLeft')) walk -= 1;
       if (hands.keys.has('ArrowRight')) walk += 1;
       me.x += walk * 15 * dt;

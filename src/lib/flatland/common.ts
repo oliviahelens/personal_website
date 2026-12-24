@@ -5,10 +5,9 @@ export type Point = [number, number];
 export type RGB = [number, number, number];
 export type Look = { bg: RGB; fg: RGB; rule: RGB; accent: RGB; poppy: RGB; painted: boolean };
 
-// What the person at the keys is asking for. A goal is a place on the plan, as
-// fractions of its width and height; steering is how far to the side of the view
-// they are pressing, from -0.5 to 0.5.
-export type Hands = { goal: Point | null; steer: number | null; keys: Set<string>; calm: boolean; feel: (who: string) => void };
+// The arrows held down, whether others should keep still, and what to do on
+// bumping into someone.
+export type Hands = { keys: Set<string>; calm: boolean; feel: (who: string) => void };
 
 export interface Land {
   step(dt: number, hands: Hands): void;
@@ -65,21 +64,13 @@ export function shoulder(s: Body, visitor: Body, wide: number, deep: number) {
 // Turn and walk as asked, and stop short of anyone in the way.
 export function stroll(me: Body, hands: Hands, wide: number, deep: number, dt: number, bodies: Body[], touching: (a: Body, b: Body) => boolean) {
   let [turn, walk] = [0, 0];
-  if (hands.goal) {
-    const [x, y] = [hands.goal[0] * wide - me.x, hands.goal[1] * deep - me.y];
-    const off = Math.atan2(y, x) - me.facing;
-    if (Math.hypot(x, y) > 1) {
-      turn = Math.max(-1, Math.min(1, Math.atan2(Math.sin(off), Math.cos(off)) * 4));
-      walk = Math.max(0, 1 - Math.abs(turn));
-    }
-  } else if (hands.steer !== null) [turn, walk] = [hands.steer * 1.4, 1];
-  if (hands.keys.has('ArrowLeft')) turn -= 0.6;
-  if (hands.keys.has('ArrowRight')) turn += 0.6;
+  if (hands.keys.has('ArrowLeft')) turn -= 1;
+  if (hands.keys.has('ArrowRight')) turn += 1;
   if (hands.keys.has('ArrowUp')) walk += 1;
   if (hands.keys.has('ArrowDown')) walk -= 1;
 
   const before = { x: me.x, y: me.y };
-  me.facing += turn * 2.6 * dt;
+  me.facing += turn * 1.5 * dt;
   me.x = within(me.x + Math.cos(me.facing) * walk * 17 * dt, wide, me.radius);
   me.y = within(me.y + Math.sin(me.facing) * walk * 17 * dt, deep, me.radius);
   for (const s of bodies)
