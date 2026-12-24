@@ -8,7 +8,7 @@
 import data from '../data/books.json';
 // Goodreads IDs of books kept on Goodreads but left off this page.
 import hidden from '../data/hidden-books.json';
-import { MORE_PLAYS, MORE_POETRY, MORE_STORIES, NONFICTION, NOVELS, PHILOSOPHY, PLAYS, POETRY, SCIFI, STORIES } from '../data/shelves';
+import { MORE_PLAYS, MORE_POETRY, MORE_STORIES, NONFICTION, NOVELS, PHILOSOPHY, PLAYS, POETRY, RETITLED, SCIFI, STORIES } from '../data/shelves';
 import { coverFor, spineFor } from './images';
 
 export interface Book {
@@ -41,7 +41,7 @@ const toDate = (s: string | null) => {
 };
 
 const toBook = (r: Row): Book => ({
-  title: r.title,
+  title: RETITLED[r.id] ?? r.title,
   author: r.author,
   link: `https://www.goodreads.com/book/show/${r.id}`,
   cover: coverFor(r.cover),

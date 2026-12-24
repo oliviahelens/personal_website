@@ -26,7 +26,7 @@ export const SCIFI = [
   '19103097', '10079321', '6101718', '10357575', '12936', '41817486', '9532', '57891',
   '59263', '334123', '59264', '27712', '30165203', '5907', '12067', '20518872',
   '44492285', '76778', '18373', '3636', '34454589',
-  '28194', '28195', '2325825', '11127',
+  '28194', '11127',
 ];
 
 export const NOVELS = [
@@ -190,4 +190,10 @@ export const SPINE_TITLES: Record<string, string> = {
 // Bindings picked by hand, where the automatic one sits beside its twin.
 export const SPINE_COLOURS: Record<string, string> = {
   'Marjorie Prime': '#93b0b8', // above Ivan Ilych, the same dark red
+};
+
+// One book standing in for its whole series: Goodreads ID to title. The rest of
+// the series is in hidden-books.json.
+export const RETITLED: Record<string, string> = {
+  '28194': 'Inkheart Trilogy',
 };
