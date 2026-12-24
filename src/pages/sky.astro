@@ -131,13 +131,18 @@ const places = [
   let zeta = 0;
   let z = 0;
   let theta = 0;
-  function drift(a: number, d: number): Point {
-    const x = Math.cos(d) * Math.cos(a + zeta);
+  function drift(a: number, d: number, [from, to, tip] = [zeta, z, theta]): Point {
+    const x = Math.cos(d) * Math.cos(a + from);
     return [
-      Math.atan2(Math.cos(d) * Math.sin(a + zeta), Math.cos(theta) * x - Math.sin(theta) * Math.sin(d)) + z,
-      Math.asin(Math.max(-1, Math.min(1, Math.sin(theta) * x + Math.cos(theta) * Math.sin(d)))),
+      Math.atan2(Math.cos(d) * Math.sin(a + from), Math.cos(tip) * x - Math.sin(tip) * Math.sin(d)) + to,
+      Math.asin(Math.max(-1, Math.min(1, Math.sin(tip) * x + Math.cos(tip) * Math.sin(d)))),
     ];
   }
+  // The point straight overhead, drifted back to the map of 2000.
+  const overhead = (): Point => {
+    const [a, d] = drift(turn, place.lat * rad, [-z, -zeta, -theta]);
+    return [a / rad, d / rad];
+  };
 
   function aim() {
     const days = time / 86_400_000 - 10_957.5; // since noon on 1 January 2000
@@ -243,7 +248,7 @@ const places = [
 
     // The moon and planets, a little larger than life. The moon's bright side
     // faces the sun, wherever that is under the horizon.
-    const { planets, moon, sun, phase } = wanderers(time);
+    const { planets, moon, sun, phase } = wanderers(time, overhead());
     extras = [{ name: 'Moon', note: phaseName(phase), at: moon }, ...planets.map((p) => ({ ...p, note: '' })), pleiades];
     for (const { name, at } of planets) {
       const p = put(...at);
