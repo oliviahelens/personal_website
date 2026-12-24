@@ -95,12 +95,13 @@ export function readingShelves(): Shelf[] {
     { label: 'Currently reading', books: take((r) => r.shelf === 'currently-reading').sort(byAddedDesc) },
     { label: 'Favorites', books: take((r) => r.favorite).sort(byReadDesc) },
     { label: 'Plays', books: [...read(PLAYS), ...MORE_PLAYS.map(extra)] },
-    { label: 'Poetry', books: [...read(POETRY), ...MORE_POETRY.map(extra)] },
     { label: 'Short stories & novelettes', books: [...read(STORIES), ...MORE_STORIES.map(extra)] },
     { label: 'Science fiction & fantasy', books: read(SCIFI) },
     { label: 'Novels', books: read(NOVELS) },
     { label: 'Philosophy & religion', books: read(PHILOSOPHY) },
     { label: 'Science, essays & nonfiction', books: read(NONFICTION) },
+    // Last, being the longest by far.
+    { label: 'Poetry', books: [...read(POETRY), ...MORE_POETRY.map(extra)] },
     // Newly imported books wait here until they're given a shelf.
     { label: 'Miscellany', books: take((r) => r.shelf === 'read').sort(byReadDesc) },
   ].filter((s) => s.books.length > 0);
