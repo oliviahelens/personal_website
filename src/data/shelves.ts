@@ -94,7 +94,7 @@ export const MORE_PLAYS: Extra[] = [
 export const PLAYED: Record<string, string> = {
   Middletown: 'I originated the role of Sweetheart.',
   'To Kill a Mockingbird (the play)': 'I played Scout.',
-  Macbeth: 'I played the Second Witch and Fleance.',
+  Macbeth: 'I played Fleance, Hecate, Donalbain and the Gentlewoman.',
   Annie: 'I played Annie.',
   'Into the Woods': 'I played Little Red Riding Hood.',
   'Fiddler on the Roof': 'I played Fruma-Sarah.',
