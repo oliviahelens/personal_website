@@ -1,5 +1,5 @@
 // What a painter adds when the scribe has done: gold, vines, wreaths and initials.
-import { capital } from './hand';
+import { flourished } from './initials';
 import type { Inks } from './natural';
 
 type Random = () => number;
@@ -236,42 +236,19 @@ export function frame(pen: Pen, l: number, t: number, w: number, h: number, inks
   pen.stroke();
 }
 
-// The painted initial: gold leaf, a deep ground with a vine on it, and one great
-// letter that the vine grows through.
-export function initial(pen: Pen, l: number, t: number, box: number, inks: Inks, d: Dress, chance: Random) {
-  const ground = [inks.red, inks.green, inks.blue, inks.green][Math.floor(chance() * 4)];
-  const u = box / 100;
-  pen.fillStyle = gild(pen, inks.gold, l, t, box);
-  pen.fillRect(l, t, box, box);
-  pen.strokeStyle = mix(inks.gold, '#4a2a08', 0.6);
-  pen.lineWidth = u;
-  pen.strokeRect(l, t, box, box);
-  const wash = pen.createRadialGradient(l + box * 0.5, t + box * 0.42, box * 0.05, l + box / 2, t + box / 2, box * 0.7);
-  wash.addColorStop(0, mix(ground, inks.paper, 0.12));
-  wash.addColorStop(1, mix(ground, '#101408', 0.34));
-  const [il, it, side] = [l + 6 * u, t + 6 * u, 88 * u];
-  pen.save();
-  pen.beginPath();
-  pen.rect(il, it, side, side);
-  pen.fillStyle = wash;
-  pen.fill();
-  pen.stroke();
-  pen.clip();
-  const pale: Dress = { ...d, leaf: mix(ground, inks.paper, 0.42), vein: ground, stem: mix(ground, inks.paper, 0.6), ink: mix(ground, '#101408', 0.4), ivy: false, flowers: [inks.gold, inks.paper] };
-  const s = chance() < 0.5 ? 1 : -1;
-  curl(pen, l + (50 + 21 * s) * u, t + 28 * u, 20 * u, s > 0 ? Math.PI : 0, s, pale, chance);
-  curl(pen, l + (50 - 21 * s) * u, t + 28 * u, 17 * u, s > 0 ? 0 : Math.PI, -s, pale, chance);
-  curl(pen, l + (50 - 21 * s) * u, t + 71 * u, 20 * u, s > 0 ? 0 : Math.PI, s, pale, chance);
-  curl(pen, l + (50 + 21 * s) * u, t + 71 * u, 18 * u, s > 0 ? Math.PI : 0, -s, pale, chance);
-  pen.restore();
-  const which = chance();
-  const [x, y, size] = [l + box / 2, t + box / 2, 56 * u];
-  pen.save();
-  pen.lineCap = pen.lineJoin = 'round';
-  // An edge of the ground's own dark, so it stands clear of the vine.
-  pen.strokeStyle = mix(ground, '#101408', 0.5);
-  capital(pen, x + 0.8 * u, y + 1.2 * u, size, which, 0.35);
-  pen.strokeStyle = mix(inks.paper, '#ffffff', 0.3);
-  capital(pen, x, y, size, which, 0.235);
-  pen.restore();
+// The great letter a page opens with: in coloured inks with long tails, or, where
+// there is a border to match, in gold on a deep ground.
+export function initial(pen: Pen, l: number, t: number, box: number, down: number, up: number, inks: Inks, gilded: boolean, chance: Random) {
+  const blue = mix(inks.blue, inks.ink, 0.42);
+  if (gilded) {
+    const ground = [inks.green, inks.red, blue][Math.floor(chance() * 3)];
+    const wash = pen.createRadialGradient(l + box / 2, t + box / 2, box * 0.05, l + box / 2, t + box / 2, box * 0.72);
+    wash.addColorStop(0, mix(ground, '#101408', 0.1));
+    wash.addColorStop(1, mix(ground, '#101408', 0.4));
+    const gold = gild(pen, inks.gold, l, t, box);
+    flourished(pen, l, t, box, 0, 0, { letter: gold, fine: mix(ground, inks.paper, 0.4), second: inks.gold, ground: wash, edge: gold }, chance);
+    return;
+  }
+  const [letter, fine] = [[inks.red, blue], [blue, inks.red], [mix(inks.green, inks.ink, 0.2), inks.red]][Math.floor(chance() * 3)];
+  flourished(pen, l, t, box, down, up, { letter, fine, second: letter }, chance);
 }

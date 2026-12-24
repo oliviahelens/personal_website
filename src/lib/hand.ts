@@ -38,11 +38,6 @@ const shapes = {
     'M.1 .3C.2 -.06 .56 0 .54 .3C.52 .6 .14 .66 .2 .95C.26 1.2 .6 1.15 .6 1.36C.58 1.55 .4 1.52 .34 1.42',
   ],
 };
-// Letters fit to be painted large: round ones, with nothing above or below.
-const great = [shapes.middling[1], shapes.middling[2], shapes.middling[5], shapes.middling[7], shapes.middling[10], shapes.narrow[0], shapes.last[2]].map((d) => {
-  const at = [...d.matchAll(/-?\d*\.?\d+/g)].map(Number).filter((_, i) => i % 2 === 0);
-  return { glyph: new Path2D(d), middle: (Math.min(...at) + Math.max(...at)) / 2, across: Math.max(...at) - Math.min(...at) };
-});
 export type Width = keyof typeof shapes;
 export const room: Record<Width, number> = { narrow: 0.5, middling: 0.85, wide: 1.25, last: 0.82 };
 const script = Object.fromEntries(Object.entries(shapes).map(([k, all]) => [k, all.map((d) => new Path2D(d))])) as Record<Width, Path2D[]>;
@@ -51,15 +46,7 @@ const script = Object.fromEntries(Object.entries(shapes).map(([k, all]) => [k, a
 // is thick one way and thin the other. `broad` is how wide the nib is.
 export function letter(pen: CanvasRenderingContext2D, x: number, y: number, size: number, width: Width, which: number, broad = 0.13) {
   const all = script[width];
-  write(pen, all[Math.min(all.length - 1, Math.floor(which * all.length))], x, y, size, broad);
-}
-// One in a painted initial, about the point given.
-export function capital(pen: CanvasRenderingContext2D, x: number, y: number, size: number, which: number, broad: number) {
-  const { glyph, middle, across } = great[Math.floor(which * great.length)];
-  const fit = size * Math.min(1, 1.05 / across);
-  write(pen, glyph, x - (middle - 0.05) * fit, y - fit / 2, fit, broad);
-}
-function write(pen: CanvasRenderingContext2D, glyph: Path2D, x: number, y: number, size: number, broad: number) {
+  const glyph = all[Math.min(all.length - 1, Math.floor(which * all.length))];
   const strokes = Math.max(3, Math.round(broad / 0.045));
   pen.lineWidth = broad * 0.36 + 0.012;
   for (let i = 0; i < strokes; i++) {

@@ -440,13 +440,6 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
       const d = dress(pen, inks, chance, wide);
       const [l, t] = [start, head - size * 0.75];
       const foot = head + rows * row - size;
-      const bar = (x: number, y: number, w: number, h: number) => {
-        pen.fillStyle = d.gold;
-        pen.fillRect(x, y, w, h);
-        pen.strokeStyle = ink;
-        pen.lineWidth = 0.4;
-        pen.strokeRect(x, y, w, h);
-      };
       if (kind === 'border') {
         const w = wide * 0.105;
         const [x0, x1, y0, y1] = [wide * 0.095, wide * 0.905, tall * 0.135, tall * 0.905];
@@ -466,15 +459,10 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
         const w = wide * 0.155;
         const x = side === 'left' ? outer - wide * 0.1 - 0.01 * wide : wide - outer + wide * 0.11;
         vine(pen, x, t, Math.PI / 2, foot - t, w, d, chance, side === 'left' ? 1 : -1);
-      } else {
-        // A gold bar down from the initial, that breaks into leaf.
-        const x = l - wide * 0.05;
-        const long = (foot - t) * (0.45 + chance() * 0.5);
-        bar(x, t, wide * 0.009, long);
-        const w = wide * 0.072;
-        vine(pen, x + wide * 0.0045, t + long, Math.PI / 2, Math.min(w * 1.9, tall * 0.94 - t - long), w, d, chance, 1);
       }
-      if (capital) initial(pen, l, t, box, inks, d, chance);
+      // Its tails go down the edge of the page, unless a vine is there already.
+      const free = kind !== 'margin' || side === 'right';
+      if (capital) initial(pen, l, t, box, free ? (foot - t - box) * (0.55 + chance() * 0.45) : 0, free ? tall * 0.028 : 0, inks, kind === 'border', chance);
     });
   if (pictured < 0) return stand;
   picture(start + pictured * (across + gutter) + (across - breadth) / 2, head + (from - 0.3) * row, breadth, breadth * 1.1, [small, 'engraving']);
