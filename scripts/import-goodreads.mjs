@@ -7,9 +7,12 @@
 //   node scripts/import-goodreads.mjs path/to/goodreads_library_export.csv
 //
 // Only the fields the page shows are kept (the raw export also carries reviews,
-// owned copies, etc., and this repo is public). Covers come from Open Library:
-// by ISBN first, then a title/author search. Covers already in books.json are
-// reused, so a refresh only looks up books that are new since the last import.
+// owned copies, etc., and this repo is public). Covers come from each book's own
+// Goodreads page, so they show the edition on the shelf. Open Library is the
+// fallback, by ISBN and then a title/author search; its covers can be tiny,
+// cropped or from another language, so check those by eye. Covers already in
+// books.json are reused, so a refresh only looks up books that are new since
+// the last import.
 
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 
@@ -55,7 +58,27 @@ async function ok(url) {
   } catch { return false; }
 }
 
+// The cover on the book's Goodreads page. Goodreads sometimes answers with a
+// page that has no image in it, so ask a few times.
+async function goodreadsCover(id) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await new Promise((r) => setTimeout(r, 1000 * attempt));
+    try {
+      const res = await fetch(`https://www.goodreads.com/book/show/${id}`, {
+        headers: { 'User-Agent': UA },
+        signal: AbortSignal.timeout(20000),
+      });
+      const url = (await res.text()).match(/og:image" content="([^"]+)"/)?.[1];
+      // Books without a cover get a stock "no photo" picture from elsewhere.
+      if (url) return url.includes('compressed.photo.goodreads.com/books/') ? url : '';
+    } catch {}
+  }
+  return '';
+}
+
 async function findCover(book, isbns) {
+  const own = await goodreadsCover(book.id);
+  if (own) return own;
   for (const isbn of isbns) {
     const url = `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg`;
     if (await ok(`${url}?default=false`)) return url;
