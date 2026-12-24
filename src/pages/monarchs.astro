@@ -163,6 +163,7 @@ const payload = JSON.stringify({
     </div>
   </div>
   <section class="sums">
+    <img class="plate" src="/monarchs/plate.webp" width="760" height="1121" loading="lazy" alt="Two monarchs, a caterpillar and a chrysalis on a stem of flowering milkweed" />
     <div class="formula" set:html={math(formula)} />
     <dl>
       {meanings.map(([sign, meaning]) => (
@@ -172,16 +173,16 @@ const payload = JSON.stringify({
         </>
       ))}
     </dl>
-    <p>Sightings from <a href="https://www.inaturalist.org/taxa/48662-Danaus-plexippus">iNaturalist</a>.</p>
+    <p>Sightings from <a href="https://www.inaturalist.org/taxa/48662-Danaus-plexippus">iNaturalist</a>. Monarchs and milkweed drawn by John Abbot in Georgia, from <a href="https://archive.org/details/mobot31753000314424">Smith and Abbot</a> (1797).</p>
   </section>
   <script type="application/json" id="year" set:html={payload} />
 </Base>
 
 <style>
-  .range { --sea: #dfe3cd; --ripple: #a9bba6; --land: #f7ecd2; --edge: #8b8a66; --state: #e3d3ab; --wing: #d9681d; --wing2: #ec9436; --body: #3a261f; --seen: #b42f2c; margin: 1.75rem 0 1.5rem; }
-  :global(:root[data-theme='dark']) .range { --sea: #1b2724; --ripple: #3b5049; --land: #2b2c18; --edge: #77764f; --state: #3f4025; --wing: #f08a35; --wing2: #ffb35c; --body: #120c09; --seen: #ff7d6e; }
+  .range { --sea: #dfe3cd; --ripple: #a9bba6; --land: #f7ecd2; --edge: #8b8a66; --state: #e3d3ab; --seen: #b42f2c; margin: 1.75rem 0 1.5rem; }
+  :global(:root[data-theme='dark']) .range { --sea: #1b2724; --ripple: #3b5049; --land: #2b2c18; --edge: #77764f; --state: #3f4025; --seen: #ff7d6e; }
   @media (prefers-color-scheme: dark) {
-    :global(:root:not([data-theme='light'])) .range { --sea: #1b2724; --ripple: #3b5049; --land: #2b2c18; --edge: #77764f; --state: #3f4025; --wing: #f08a35; --wing2: #ffb35c; --body: #120c09; --seen: #ff7d6e; }
+    :global(:root:not([data-theme='light'])) .range { --sea: #1b2724; --ripple: #3b5049; --land: #2b2c18; --edge: #77764f; --state: #3f4025; --seen: #ff7d6e; }
   }
   .map { position: relative; border: 1px solid var(--rule); border-radius: 2px; overflow: hidden; }
   svg { display: block; width: 100%; height: auto; }
@@ -210,8 +211,9 @@ const payload = JSON.stringify({
   button[aria-pressed='true'] { color: var(--fg); border-color: var(--muted); }
   .sums { margin: 2.2rem 0 1.5rem; }
   .sums p { margin: 0; }
+  .plate { float: right; width: 15.5rem; height: auto; margin: 0 0 1rem 2rem; }
   .formula { margin: 0 0 1.4rem; line-height: 3; }
-  dl { display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: 0.3rem 1rem; margin: 0 0 1.2rem; }
+  dl { display: grid; overflow: hidden; grid-template-columns: 3rem minmax(0, 1fr); gap: 0.3rem 1rem; margin: 0 0 1.2rem; }
   dd { margin: 0; }
   @font-face {
     font-family: 'STIX Signs';
@@ -223,6 +225,7 @@ const payload = JSON.stringify({
   .sums :global(mn) { font-family: 'EB Garamond', serif; font-variant-numeric: lining-nums tabular-nums; }
   @media (max-width: 36.5rem) {
     .winter text { font-size: 33px; }
+    .plate { float: none; display: block; width: min(17rem, 78%); margin: 0 auto 2.2rem; }
     .winter .small { display: none; }
     .when { gap: 0.8rem; }
     output { flex-basis: 100%; }
@@ -255,11 +258,12 @@ const payload = JSON.stringify({
   const quirk = Float32Array.from({ length: count }, () => Math.random());
   let [scale, wide, many] = [1, 1, count];
 
-  // A little pair of wings, drawn once for each angle and each beat.
+  // John Abbot's monarch, made small: once for each angle and each beat.
   const [turns, beats, side] = [24, 6, 30];
-  let sheet = document.createElement('canvas');
+  const sheet = document.createElement('canvas');
+  const monarch = new Image();
+  monarch.src = '/monarchs/one.webp';
   function wings() {
-    const css = getComputedStyle(canvas);
     const dpr = Math.min(3, devicePixelRatio || 1);
     wide = canvas.clientWidth;
     scale = wide / W;
@@ -267,44 +271,19 @@ const payload = JSON.stringify({
     canvas.width = Math.round(wide * dpr);
     canvas.height = Math.round(canvas.clientHeight * dpr);
     pen.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const size = Math.max(2.5, Math.min(3.5, 1.7 + wide * 0.0026));
+    const size = Math.max(9.5, Math.min(14, 6.5 + wide * 0.0105));
     [sheet.width, sheet.height] = [turns * side * dpr, beats * side * dpr];
     const p = sheet.getContext('2d')!;
-    const [wing, wing2, body] = ['--wing', '--wing2', '--body'].map((v) => css.getPropertyValue(v).trim());
+    if (!monarch.complete || !monarch.naturalWidth) return;
+    p.imageSmoothingQuality = 'high';
+    const [mw, mh] = [monarch.naturalWidth, monarch.naturalHeight];
+    const high = (size * mh) / mw;
     for (let a = 0; a < turns; a++)
       for (let b = 0; b < beats; b++) {
         p.setTransform(dpr, 0, 0, dpr, (a + 0.5) * side * dpr, (b + 0.5) * side * dpr);
         p.rotate((a / turns) * Math.PI * 2);
-        const open = 0.25 + 0.75 * (b / (beats - 1));
-        for (const s of [-1, 1]) {
-          p.save();
-          p.scale(s * open * size, size);
-          p.fillStyle = wing2;
-          p.beginPath(); // hindwing
-          p.moveTo(0, -0.1);
-          p.bezierCurveTo(0.75, 0, 1.1, 0.5, 0.78, 0.98);
-          p.bezierCurveTo(0.45, 1.15, 0.12, 0.8, 0, 0.3);
-          p.fill();
-          p.fillStyle = wing;
-          p.beginPath(); // forewing
-          p.moveTo(0, -0.35);
-          p.bezierCurveTo(0.5, -1.1, 1.2, -1.35, 1.62, -1.12);
-          p.bezierCurveTo(1.5, -0.5, 1.1, 0.12, 0, 0.18);
-          p.fill();
-          p.fillStyle = body; // and its dark tip
-          p.globalAlpha = 0.75;
-          p.beginPath();
-          p.moveTo(1.02, -1.2);
-          p.quadraticCurveTo(1.4, -1.28, 1.62, -1.12);
-          p.quadraticCurveTo(1.56, -0.78, 1.36, -0.42);
-          p.quadraticCurveTo(1.36, -0.9, 1.02, -1.2);
-          p.fill();
-          p.restore();
-        }
-        p.fillStyle = body;
-        p.beginPath();
-        p.ellipse(0, 0, 0.1 * size, 0.6 * size, 0, 0, 7);
-        p.fill();
+        p.scale(0.22 + 0.78 * (b / (beats - 1)), 1); // wings closing over the back
+        p.drawImage(monarch, -size / 2, -high / 2, size, high);
       }
   }
 
@@ -401,6 +380,7 @@ const payload = JSON.stringify({
     last = 0;
     next();
   };
+  monarch.decode().then(settle, () => {});
   week.value = String(present);
   week.addEventListener('input', () => {
     t = Math.min(51.99, Number(week.value));
