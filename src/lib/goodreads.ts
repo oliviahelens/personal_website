@@ -8,7 +8,7 @@
 import data from '../data/books.json';
 // Goodreads IDs of books kept on Goodreads but left off this page.
 import hidden from '../data/hidden-books.json';
-import { MORE_PLAYS, MORE_POETRY, MORE_STORIES, PLAYS, POETRY, STORIES } from '../data/shelves';
+import { MORE_PLAYS, MORE_POETRY, MORE_STORIES, NONFICTION, NOVELS, PHILOSOPHY, PLAYS, POETRY, SCIFI, STORIES } from '../data/shelves';
 import { coverFor, spineFor } from './images';
 
 export interface Book {
@@ -97,6 +97,11 @@ export function readingShelves(): Shelf[] {
     { label: 'Plays', books: [...read(PLAYS), ...MORE_PLAYS.map(extra)] },
     { label: 'Poetry', books: [...read(POETRY), ...MORE_POETRY.map(extra)] },
     { label: 'Short stories & novelettes', books: [...read(STORIES), ...MORE_STORIES.map(extra)] },
+    { label: 'Science fiction & fantasy', books: read(SCIFI) },
+    { label: 'Novels', books: read(NOVELS) },
+    { label: 'Philosophy & religion', books: read(PHILOSOPHY) },
+    { label: 'Science, essays & nonfiction', books: read(NONFICTION) },
+    // Newly imported books wait here until they're given a shelf.
     { label: 'Miscellany', books: take((r) => r.shelf === 'read').sort(byReadDesc) },
   ].filter((s) => s.books.length > 0);
 }

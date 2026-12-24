@@ -84,7 +84,7 @@ const cases = shelves.map(({ label, books }) => ({ label, spines: books.map((boo
 }) }));
 
 // Shelves with more books than this start folded on phones.
-const LONG = 40;
+const LONG = 25;
 
 const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
 ---
@@ -161,7 +161,7 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
     button.addEventListener('click', () => {
       unfold();
       // Carry on from the first book that was out of sight.
-      const top = shelf.getBoundingClientRect().top + 2.5 * shelf.querySelector('li')!.offsetHeight;
+      const top = shelf.getBoundingClientRect().top + 1.5 * shelf.querySelector('li')!.offsetHeight;
       [...shelf.querySelectorAll('li')]
         .find((li) => li.getBoundingClientRect().top >= top)
         ?.querySelector('a')
@@ -170,7 +170,7 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
     // Tabbing past the fold opens it too.
     shelf.addEventListener('focusin', (e) => {
       const li = (e.target as HTMLElement).closest('li')!;
-      if (matchMedia('(max-width: 48rem)').matches && li.offsetTop - (shelf as HTMLElement).offsetTop >= 2.5 * li.offsetHeight) unfold();
+      if (matchMedia('(max-width: 30rem)').matches && li.offsetTop - (shelf as HTMLElement).offsetTop >= 1.5 * li.offsetHeight) unfold();
     });
   });
 
@@ -274,8 +274,8 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
   }
 
   .show-all { display: none; }
-  @media (max-width: 48rem) {
-    .folded { max-height: calc(3 * var(--row)); overflow: hidden; }
+  @media (max-width: 30rem) {
+    .folded { max-height: calc(2 * var(--row)); overflow: hidden; }
     .show-all:not([hidden]) {
       display: block;
       width: 100%;
