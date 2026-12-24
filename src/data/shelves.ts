@@ -10,6 +10,7 @@ export const PLAYS = [
 export const POETRY = [
   '13627214', '24874339', '38727914', '207715211', '915884', '24874364', '24874353', '24874363',
   '76546', '2355014', '52136448', '27494', '42038', '15944480', '133380', '782580', '80410',
+  '1375', '1381', '220450463', '1715', '15645', '15997', // epics
 ];
 
 export const STORIES = [
@@ -63,7 +64,8 @@ export const MORE_STORIES: Extra[] = [
 ];
 
 // Different titles for spines that can't hold the full one, or could be taken
-// for another book. The full title still shows when the book is pulled out. Keyed by full title.
+// for another book. The full title still shows when the book is pulled out.
+// Keyed by full title.
 export const SPINE_TITLES: Record<string, string> = {
   Ulysses: "Tennyson's Ulysses", // not Joyce's
   'We Can Remember It for you Wholesale and Other Classic Stories': 'We Can Remember It for You Wholesale',
