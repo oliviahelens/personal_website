@@ -1,0 +1,144 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base
+  title="Amino Acids — Olivia H. Scharfman"
+  description="Type a name and see the molecule it spells, one amino acid for each letter."
+>
+  <h1>Amino Acids</h1>
+
+  <div class="acids">
+    <input id="word" type="text" value="Olivia" maxlength="30" aria-label="A name or word" spellcheck="false" autocomplete="off" autocapitalize="words" />
+    <div class="molecule" id="molecule"></div>
+    <p class="name" id="name" aria-live="polite"></p>
+    <p class="formula" id="formula"></p>
+    <ol class="letters" id="letters"></ol>
+  </div>
+</Base>
+
+<script>
+  import { acids, peptide, type Atom, type Bond, type Point } from '../lib/peptide';
+
+  const word = document.querySelector<HTMLInputElement>('#word')!;
+  const molecule = document.querySelector<HTMLElement>('#molecule')!;
+  const COLOURS = 6;
+
+  // One bond, as lines in the picture's own units, where a bond is 1 long.
+  function draw(bond: Bond, atoms: Atom[]) {
+    const [p, q] = [atoms[bond.a], atoms[bond.b]];
+    const [dx, dy] = [q.at[0] - p.at[0], q.at[1] - p.at[1]];
+    const long = Math.hypot(dx, dy);
+    const [ux, uy] = [dx / long, dy / long];
+    // Leave room for the letters of anything that is not a carbon.
+    const [from, to] = [p, q].map((a) => (a.el === 'C' ? 0 : a.el === 'Se' ? 0.4 : 0.3));
+    const spot = (along: number, aside: number): Point => [p.at[0] + ux * along - uy * aside, -(p.at[1] + uy * along + ux * aside)];
+    const show = (...points: Point[]) => points.map(([x, y]) => `${x.toFixed(3)} ${y.toFixed(3)}`).join('L');
+    const line = (a: Point, b: Point) => `<path d="M${show(a, b)}"/>`;
+    const [start, end] = [from, long - to];
+    if (bond.toward === 'front') return `<path class="wedge" d="M${show(spot(start, 0), spot(end, 0.12), spot(end, -0.12))}Z"/>`;
+    if (bond.toward === 'back')
+      return [0.12, 0.29, 0.46, 0.63, 0.8, 0.97].map((t) => line(spot(start + (end - start) * t, 0.13 * t), spot(start + (end - start) * t, -0.13 * t))).join('');
+    if (bond.order === 1) return line(spot(start, 0), spot(end, 0));
+    if (bond.ring) {
+      const side = Math.sign(ux * (bond.ring[1] - p.at[1]) - uy * (bond.ring[0] - p.at[0]));
+      return line(spot(start, 0), spot(end, 0)) + line(spot(Math.max(start, 0.14), side * 0.17), spot(Math.min(end, long - 0.14), side * 0.17));
+    }
+    return line(spot(start, 0.085), spot(end, 0.085)) + line(spot(start, -0.085), spot(end, -0.085));
+  }
+
+  // Everything but carbon is named, with its hydrogens on whichever side is free.
+  function label(atom: Atom, around: Point[]) {
+    if (atom.el === 'C') return '';
+    const [x, y] = atom.at;
+    const free = around.reduce(([a, b], [u, v]) => [a - (u - x), b - (v - y)], [0, 0]);
+    const text = (at: Point, body: string, anchor = 'middle') => `<text x="${at[0].toFixed(3)}" y="${(0.19 - at[1]).toFixed(3)}" text-anchor="${anchor}">${body}</text>`;
+    const wide = atom.el === 'Se' ? 0.34 : 0.19;
+    const few = atom.h > 1 ? `<tspan class="few" dy="0.12">${atom.h}</tspan>` : '';
+    let out = text([x, y], atom.el);
+    if (!atom.h) return out;
+    if (around.length > 1 && Math.abs(free[1]) > Math.abs(free[0])) out += text([x, y + Math.sign(free[1]) * 0.46], `H${few}`);
+    else if (free[0] < -0.1) out += text([x - wide, y], `H${few}`, 'end');
+    else out += text([x + wide, y], `H${few}`, 'start');
+    return out;
+  }
+
+  function show() {
+    const { atoms, bonds, letters, name, formula, mass } = peptide(word.value);
+    // Each letter has a colour, and its side chain wears it.
+    const hues = new Map([...new Set(letters)].map((l, i) => [l, i % COLOURS]));
+    const around = atoms.map((_, n) => bonds.flatMap((b) => (b.a === n ? [atoms[b.b].at] : b.b === n ? [atoms[b.a].at] : [])));
+    const part = (of: number, side: boolean) => {
+      const own = (n: number) => atoms[n].of === of && atoms[n].side === side;
+      return (
+        bonds.map((b) => ((atoms[b.a].side || atoms[b.b].side ? side && atoms[atoms[b.a].side ? b.a : b.b].of === of : own(b.a) && !side) ? draw(b, atoms) : '')).join('') +
+        atoms.map((a, n) => (own(n) ? label(a, around[n]) : '')).join('')
+      );
+    };
+    const [xs, ys] = [0, 1].map((k) => atoms.map((a) => a.at[k]));
+    const box = atoms.length ? [Math.min(...xs) - 1, -Math.max(...ys) - 0.9, Math.max(...xs) - Math.min(...xs) + 2, Math.max(...ys) - Math.min(...ys) + 1.8] : [0, 0, 1, 0];
+    molecule.innerHTML = atoms.length
+      ? `<svg viewBox="${box.map((v) => v.toFixed(2)).join(' ')}" style="--wide:${box[2].toFixed(2)}" role="img" aria-label="The molecule">` +
+        letters.map((_, i) => part(i, false)).join('') +
+        letters.map((l, i) => `<g class="hue-${hues.get(l)}">${part(i, true)}</g>`).join('') +
+        '</svg>'
+      : '';
+    document.querySelector('#name')!.textContent = name && name[0].toUpperCase() + name.slice(1);
+    document.querySelector('#formula')!.innerHTML = atoms.length
+      ? `${formula.map(([el, n]) => el + (n > 1 ? `<sub>${n}</sub>` : '')).join('')} · ${mass.toFixed(1)} daltons`
+      : '';
+    document.querySelector('#letters')!.innerHTML = [...word.value.toUpperCase()]
+      .filter((l) => /\p{L}/u.test(l))
+      .map((l) => `<li><b class="${l in acids ? `hue-${hues.get(l)}` : 'none'}">${l}</b> ${acids[l]?.name ?? '—'}</li>`)
+      .join('');
+  }
+  word.addEventListener('input', show);
+  show();
+</script>
+
+<style>
+  #word {
+    width: 100%;
+    padding: 0.3rem 0;
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+    border-radius: 0;
+    background: transparent;
+    color: var(--fg);
+    font-family: inherit;
+    font-size: 1.6rem;
+  }
+  #word:focus { outline: none; border-color: var(--muted); }
+  .molecule { margin: 1.6rem 0 1.2rem; overflow-x: auto; }
+  .name { margin: 0; overflow-wrap: anywhere; font-size: 1.15rem; font-weight: 600; }
+  .formula { margin: 0.2rem 0 1.4rem; color: var(--muted); }
+  .letters { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.25rem 1rem; margin: 0; padding: 0; list-style: none; }
+</style>
+
+<!-- The drawing and the letters are built in the browser, so these reach them globally. -->
+<style is:global>
+  .acids {
+    --hue-0: #426e60; --hue-1: #b42f2c; --hue-2: #936313; --hue-3: #8a5a78; --hue-4: #3f6c8c; --hue-5: #a4531f;
+  }
+  :root[data-theme='dark'] .acids {
+    --hue-0: #8fb3a8; --hue-1: #e56461; --hue-2: #d9a441; --hue-3: #c394b3; --hue-4: #86afcd; --hue-5: #dd9266;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) .acids {
+      --hue-0: #8fb3a8; --hue-1: #e56461; --hue-2: #d9a441; --hue-3: #c394b3; --hue-4: #86afcd; --hue-5: #dd9266;
+    }
+  }
+  .acids .hue-0 { color: var(--hue-0); }
+  .acids .hue-1 { color: var(--hue-1); }
+  .acids .hue-2 { color: var(--hue-2); }
+  .acids .hue-3 { color: var(--hue-3); }
+  .acids .hue-4 { color: var(--hue-4); }
+  .acids .hue-5 { color: var(--hue-5); }
+  /* As big as fits, up to a point; long names scroll sideways instead of shrinking away. */
+  .molecule svg { display: block; width: min(100%, calc(var(--wide) * 2.4rem)); min-width: calc(var(--wide) * 1.1rem); margin: 0 auto; }
+  .molecule path { fill: none; stroke: currentColor; stroke-width: 0.065; stroke-linecap: round; stroke-linejoin: round; }
+  .molecule .wedge { fill: currentColor; stroke-width: 0.03; }
+  .molecule text { fill: currentColor; font: 500 0.54px system-ui, sans-serif; }
+  .molecule .few { font-size: 0.36px; }
+  .acids .letters b { display: inline-block; min-width: 1.1em; font-size: 1.15rem; }
+  .acids .letters .none { color: var(--muted); font-weight: 400; }
+</style>

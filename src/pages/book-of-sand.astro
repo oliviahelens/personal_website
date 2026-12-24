@@ -1,0 +1,167 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base
+  title="Book of Sand — Olivia H. Scharfman"
+  description="A book with no first page and no last, after Borges. No page can ever be found twice."
+>
+  <h1>Book of Sand</h1>
+
+  <div class="book" id="book">
+    <button type="button" class="edge left" aria-label="Turn to the first page"></button>
+    <div class="spread">
+      <canvas class="page left" id="left"></canvas>
+      <canvas class="page right" id="right"></canvas>
+      <button type="button" class="turn left" aria-label="Turn back a page"></button>
+      <button type="button" class="turn right" aria-label="Turn the page"></button>
+    </div>
+    <button type="button" class="edge right" aria-label="Turn to the last page"></button>
+  </div>
+
+  <p class="credit">After “The Book of Sand” by Jorge Luis Borges.</p>
+</Base>
+
+<script>
+  import { page } from '../lib/sand';
+
+  const book = document.querySelector<HTMLElement>('#book')!;
+  const spread = document.querySelector<HTMLElement>('.spread')!;
+  const pages = { left: document.querySelector<HTMLCanvasElement>('#left')!, right: document.querySelector<HTMLCanvasElement>('#right')! };
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  type Side = 'left' | 'right';
+
+  // How far through the book it lies open, between 0 and 1 and never either, so
+  // there is always something before it and something after.
+  let place = 0.3 + Math.random() * 0.4;
+  function thick() {
+    book.style.setProperty('--before', String(place));
+    book.style.setProperty('--after', String(1 - place));
+  }
+
+  function fill(canvas: HTMLCanvasElement, side: Side) {
+    const style = getComputedStyle(book);
+    page(canvas, spread.clientWidth / 2, spread.clientHeight, side, style.getPropertyValue('--ink').trim(), style.fontFamily);
+    return canvas;
+  }
+  const blank = (side: Side) => {
+    const canvas = document.createElement('canvas');
+    canvas.className = `page ${side}`;
+    return fill(canvas, side);
+  };
+  function copy(from: HTMLCanvasElement, to: HTMLCanvasElement) {
+    [to.width, to.height] = [from.width, from.height];
+    to.getContext('2d')!.drawImage(from, 0, 0);
+  }
+
+  // Turning toward the right lifts the right-hand page: its back is the new left
+  // page, and a new right page lies under it. Toward the left is the mirror.
+  let turning: Animation[] = [];
+  function turn(to: Side, leaves = 1) {
+    turning.forEach((t) => t.finish());
+    turning = [];
+    const step = Math.random() * 0.02;
+    if (leaves === 1) place = to === 'right' ? place + (1 - place) * step : place * (1 - step);
+    // However near the cover you open it, pages come between.
+    else place = to === 'right' ? 1 - (1 - place) * 0.08 : place * 0.08;
+    thick();
+    const other = to === 'right' ? 'left' : 'right';
+    if (still.matches) {
+      fill(pages.left, 'left');
+      fill(pages.right, 'right');
+      return;
+    }
+    let front = document.createElement('canvas');
+    front.className = `page ${to}`;
+    copy(pages[to], front);
+    fill(pages[to], to);
+    for (let i = 0; i < leaves; i++) {
+      const leaf = document.createElement('div');
+      leaf.className = `leaf ${to}`;
+      const back = blank(other);
+      leaf.append(front, back);
+      if (i < leaves - 1) front = blank(to);
+      leaf.style.zIndex = String(leaves - i);
+      spread.append(leaf);
+      const turned = leaf.animate(
+        [{ transform: 'rotateY(0deg)' }, { transform: `rotateY(${to === 'right' ? -180 : 180}deg)` }],
+        { duration: leaves === 1 ? 650 : 480, delay: i * 85, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'both' },
+      );
+      // Past the middle, the last to turn lies on top.
+      const rise = setTimeout(() => (leaf.style.zIndex = String(leaves + i)), i * 85 + (leaves === 1 ? 325 : 240));
+      turned.onfinish = () => {
+        clearTimeout(rise);
+        copy(back, pages[other]);
+        leaf.remove();
+      };
+      turning.push(turned);
+    }
+  }
+  for (const side of ['left', 'right'] as const) {
+    document.querySelector(`.turn.${side}`)!.addEventListener('click', () => turn(side));
+    document.querySelector(`.edge.${side}`)!.addEventListener('click', () => turn(side, 7));
+  }
+  addEventListener('keydown', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'ArrowLeft') turn('left');
+    else if (e.key === 'ArrowRight') turn('right');
+    else if (e.key === 'Home' || e.key === 'End') turn(e.key === 'Home' ? 'left' : 'right', 7);
+    else return;
+    e.preventDefault();
+  });
+
+  thick();
+  let wide = 0;
+  const open = () => {
+    if (spread.clientWidth === wide) return;
+    wide = spread.clientWidth;
+    fill(pages.left, 'left');
+    fill(pages.right, 'right');
+  };
+  document.fonts.ready.then(() => new ResizeObserver(open).observe(spread));
+</script>
+
+<style is:global>
+  .book {
+    --paper: #fffaf0;
+    --ink: #3b3a22;
+    --cloth: #426e60;
+    --line: #d8c49a;
+    display: flex;
+    margin: 1.75rem 0 1.25rem;
+    padding: 0.5rem 0.4rem;
+    border-radius: 4px;
+    background: var(--cloth);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  :root[data-theme='dark'] .book { --paper: #e8dabb; --ink: #2b2a17; --cloth: #35594d; --line: #bba878; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) .book { --paper: #e8dabb; --ink: #2b2a17; --cloth: #35594d; --line: #bba878; }
+  }
+  .book button { padding: 0; border: 0; border-radius: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .book button:focus-visible { outline: 2px solid var(--poppy); outline-offset: 1px; }
+  /* The pages before and after, seen from the side: never fewer than a few. */
+  .book .edge {
+    flex: none;
+    width: calc(0.45rem + var(--much) * 1.1rem);
+    background: repeating-linear-gradient(90deg, var(--paper) 0 1.5px, var(--line) 1.5px 2.5px);
+    transition: width 0.5s;
+  }
+  .book .edge.left { --much: var(--before); }
+  .book .edge.right { --much: var(--after); }
+  .spread { position: relative; flex: 1; aspect-ratio: 1.42; perspective: 1800px; }
+  .spread .page { position: absolute; top: 0; width: 50%; height: 100%; background: var(--paper); }
+  .spread .page.left { left: 0; background-image: linear-gradient(90deg, transparent 80%, rgb(60 50 20 / 0.17)); }
+  .spread .page.right { right: 0; background-image: linear-gradient(270deg, transparent 80%, rgb(60 50 20 / 0.17)); }
+  .spread .turn { position: absolute; z-index: 40; top: 0; width: 50%; height: 100%; background: transparent; }
+  .spread .turn.left { left: 0; }
+  .spread .turn.right { right: 0; }
+  .leaf { position: absolute; top: 0; width: 50%; height: 100%; transform-style: preserve-3d; }
+  .leaf.right { left: 50%; transform-origin: left; }
+  .leaf.left { left: 0; transform-origin: right; }
+  .leaf .page { left: 0; right: 0; width: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .leaf .page:last-child { transform: rotateY(180deg); }
+</style>
+<style>
+  .credit { font-style: italic; }
+</style>
