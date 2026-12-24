@@ -144,6 +144,7 @@ export const musicians: MusicItem[] = [
   { title: 'The Temper Trap', spotify: 'artist/4W48hZAnAHVOC2c8WH8pcq', cover: 'https://i.scdn.co/image/ab676161000051746a87f14ae59aa170f7e75c67' },
   { title: 'Dire Straits', spotify: 'artist/0WwSkZ7LtFUFjGjMZBMt6T', cover: 'https://i.scdn.co/image/ab676161000051744bdaa8c5e65b64f50549c393' },
   { title: 'Dan Deacon', spotify: 'artist/5Z3IWpvwOvoaWodujHw7xh', cover: 'https://i.scdn.co/image/ab67616100005174be862dadd4231c1735bb452a' },
+  { title: 'Boston', spotify: 'artist/29kkCKKGXheHuoO829FxWK', cover: 'https://i.scdn.co/image/139ceddacee8f07f3f1be630ce73a1e9f75fbe5b' },
   { title: 'Skeeter Davis', spotify: 'artist/5b2OzvLaL6nyxw5pbVbSdy', cover: 'https://i.scdn.co/image/7375e39dc37ee788a571353cfeca92c85ba44dc6' },
   { title: 'Cream', spotify: 'artist/74oJ4qxwOZvX6oSsu1DGnw', cover: 'https://i.scdn.co/image/ab676161000051740b10eaed6d94e0c55e0bb80b' },
   { title: 'Fever Ray', spotify: 'artist/5hE6NCoobhyEu6TRSbjOJY', cover: 'https://i.scdn.co/image/ab67616100005174192bd6ab7833349b3b7bf135' },
