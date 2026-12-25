@@ -44,8 +44,7 @@ const dragonDown = [...dragonShut[0]].map((_, x) => dragonShut.map((row) => row[
 
 // Five rows of five to a letter, each row a digit in base 32.
 const letters: Record<string, string> = {
-  A: 'ehvhh', B: 'uhuhu', C: 'fgggf', D: 'uhhhu', E: 'vgugv', F: 'vgugg', G: 'fgjhf', H: 'hhvhh', I: 'e444e', L: 'ggggv', M: 'hrlhh',
-  N: 'hpljh', O: 'ehhhe', R: 'uhuih', S: 'fge1u', T: 'v4444', V: 'hhha4', W: 'hhlrh', Y: 'ha444',
+  A: 'ehvhh', B: 'uhuhu', C: 'fgggf', D: 'uhhhu', E: 'vgugv', I: 'e444e', N: 'hpljh', O: 'ehhhe', R: 'uhuih', T: 'v4444', W: 'hhlrh', Y: 'ha444',
 };
 
 type Box = { x: number; y: number; w: number; h: number };
@@ -171,7 +170,7 @@ export function adventure(bliss: string, leave: (held: boolean) => void): Land &
       for (const t of [world.sword, world.key, world.chalice, world.dot]) {
         if (t === held || t === dropped || t.room !== me.room || !meets(me, t)) continue;
         hands.feel(t.name);
-        if (t === world.chalice) glow = 5;
+        if (t === world.chalice) glow = 3.5;
         else take(t);
         break;
       }
@@ -211,8 +210,8 @@ export function adventure(bliss: string, leave: (held: boolean) => void): Land &
         }
       }
       if (me.room === 'keep') {
-        write(glow ? 'AND HIDDEN AGAIN BY' : 'CREATED BY', 30, shimmer(180));
-        write(glow ? 'OLIVIA SCHARFMAN' : 'WARREN ROBINETT', 41, shimmer(180));
+        write('CREATED BY', 30, shimmer(180));
+        write('WARREN ROBINETT', 41, shimmer(180));
       }
       for (const t of [world.dot, world.key, world.sword, world.chalice]) if (t.room === me.room) art(t.art, t.x, t.y, t.colour);
       if (me.room === 'maze') {
