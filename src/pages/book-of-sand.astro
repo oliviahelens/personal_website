@@ -150,9 +150,9 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
     return made;
   }
   // In the story, page 40,514 faces page 999, and on the back of that, under a
-  // number of eight figures, is an anchor. Once in a great while the book opens
-  // there. The narrator is told to look at it well, for he will never see it
-  // again; nor does anyone here.
+  // number of eight figures, is an anchor. Sooner or later the book opens there.
+  // The narrator is told to look at it well, for he will never see it again; nor
+  // does anyone here, in the same browser.
   const written = () => {
     let layout = seed();
     while (!columned(layout)) layout = seed();
@@ -174,7 +174,7 @@ const files = Object.fromEntries(Object.entries(old).map(([kind, names]) => [kin
     let untold = !seen();
     for (;;) {
       if (openings.length < 3) {
-        const now = untold && Math.random() < 1 / 60;
+        const now = untold && Math.random() < 1 / 5;
         if (now) untold = false;
         openings.push(yield* now ? story() : both(seed(), seed()));
         continue;
