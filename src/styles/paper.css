@@ -1,0 +1,69 @@
+/* The site set as a scientific paper: Computer Modern, the lettering of TeX, on
+   the same cream and in the same olives. Only built with PUBLIC_LOOK=paper. */
+@font-face { font-family: 'CMU Serif'; font-weight: 400; font-display: swap; src: url('/fonts/cmu-serif-500-roman.woff2') format('woff2'); }
+@font-face { font-family: 'CMU Serif'; font-weight: 400; font-style: italic; font-display: swap; src: url('/fonts/cmu-serif-500-italic.woff2') format('woff2'); }
+@font-face { font-family: 'CMU Serif'; font-weight: 700; font-display: swap; src: url('/fonts/cmu-serif-700-roman.woff2') format('woff2'); }
+@font-face { font-family: 'CMU Serif'; font-weight: 700; font-style: italic; font-display: swap; src: url('/fonts/cmu-serif-700-italic.woff2') format('woff2'); }
+
+/* Computer Modern was drawn for ink, which spreads. A screen's doesn't, so the
+   letters get a hairline of their own colour; less in the dark, where light
+   letters already look heavier. */
+:root { --link: #2f6354; --ink: 0.22px; }
+:root[data-theme='dark'] { --link: #9cc0b5; --ink: 0.08px; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) { --link: #9cc0b5; --ink: 0.08px; }
+}
+
+body {
+  font-family: 'CMU Serif', 'EB Garamond', Georgia, serif;
+  font-size: 1.02rem;
+  line-height: 1.52;
+  -webkit-text-stroke: var(--ink) currentColor;
+}
+.layout { max-width: 59rem; }
+.sidebar .portrait { border-radius: 2px; }
+
+h1 { font-size: 1.95rem; font-weight: 400; letter-spacing: 0; }
+h2 { font-size: 1.14rem; }
+main > p { margin-bottom: 0.8rem; }
+
+/* The books, the map and the players keep the lettering they were drawn with. */
+.bookcase, .winter text { font-family: 'EB Garamond', serif; -webkit-text-stroke: 0; }
+
+/* Titles under pictures stay in the ink of the page. */
+.art-title { color: var(--fg); }
+
+/* The equation, as TeX would set it. */
+.sums mi, .sums mn { font-family: 'CMU Serif', serif !important; }
+/* Its signs are from another typeface, and heavy enough already. */
+.sums mo { -webkit-text-stroke: 0; }
+.sums mi.v { font-weight: 700 !important; }
+
+/* Home: numbered sections, and the posts as references. */
+:root main:has(> .recent) h2,
+:root main:has(> .recent) .recent h2 { margin: 1.7rem 0 0.6rem; }
+:root main:has(> .recent) h2 i { margin-right: 0.95rem; font-style: normal; }
+:root main:has(> .recent) .name + h2 { margin-top: 0; }
+:root main:has(> .recent) .recent { margin: 0; padding: 0; border: 0; counter-reset: post; }
+:root main:has(> .recent) .recent ul { display: block; }
+:root main:has(> .recent) .recent li {
+  position: relative;
+  margin: 0 0 0.35rem;
+  padding: 0 0 0 2.1rem;
+  min-height: 0;
+  counter-increment: post;
+}
+:root main:has(> .recent) .recent li::before { content: '[' counter(post) ']'; position: absolute; left: 0; }
+:root main:has(> .recent) .recent img { display: none; }
+:root main:has(> .recent) .recent a { display: inline; line-height: inherit; }
+:root main:has(> .recent) .recent a span::after { content: '.'; }
+:root main:has(> .recent) .recent time { display: inline; margin: 0 0 0 0.3rem; color: inherit; font-size: inherit; }
+
+@media (min-width: 48.01rem) {
+  :root main:has(> .recent) .name { margin-bottom: 2.2rem; }
+  :root main:has(> .recent) h1 { margin: 0; text-align: center; }
+  :root main:has(> .recent) > p { text-align: justify; hyphens: auto; }
+}
+@media (max-width: 48rem) {
+  .face.face { border-radius: 2px; }
+}

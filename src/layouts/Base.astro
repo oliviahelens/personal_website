@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import paper from '../styles/paper.css?inline';
 import Analytics from '../components/Analytics.astro';
 import ThemeToggle from '../components/ThemeToggle.astro';
 
@@ -91,6 +92,8 @@ const menuLabel = current ? current.label : 'Menu';
     <Analytics />
   </head>
   <body>
+    {/* After the site's own styles, which Astro adds at the end of the head. */}
+    {import.meta.env.PUBLIC_LOOK === 'paper' && <style is:inline set:html={paper} />}
     <div class="layout">
       <aside class="sidebar">
         <img

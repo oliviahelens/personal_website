@@ -3,6 +3,8 @@ import Base from '../layouts/Base.astro';
 import writing from '../data/writing.json';
 
 // Written by scripts/recent-writing.mjs before each build.
+// The research paper look numbers the page's parts.
+const paper = import.meta.env.PUBLIC_LOOK === 'paper';
 const posts: { title: string; link: string; date: string; cover?: string }[] = writing;
 const month = (date: string) =>
   new Date(date).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'America/New_York' });
@@ -17,6 +19,7 @@ const month = (date: string) =>
     <img class="face" src="/olivia.jpg" alt="" width="400" height="400" loading="lazy" />
   </div>
 
+  {paper && <h2><i>1</i>Current work</h2>}
   <p>I am a Biotechnology Fellow at the <a href="https://ifp.org/">Institute
   for Progress</a>, where I work on biosecurity and biotechnology policy, and
   a Visiting Lecturer in Law at <a href="https://law.yale.edu/">Yale Law
@@ -24,6 +27,7 @@ const month = (date: string) =>
   biosecurity talent investment for <a href="https://bluedot.org/">BlueDot
   Impact</a>.</p>
 
+  {paper && <h2><i>2</i>Background</h2>}
   <p>Previously, I co-founded LincSwitch Therapeutics, where I helped build
   the founding R&amp;D team and led operations for the programmable lncRNA
   therapeutics platform as we grew the team from 2 to 7 FTEs and filed 4
@@ -60,7 +64,7 @@ const month = (date: string) =>
   href="https://www.ctinsider.com/news/article/a-sweetheart-of-a-role-818779.php"><em>Middletown</em></a>.</p>
 
   <section class="recent">
-    <h2>Recent writing</h2>
+    <h2>{paper && <i>3</i>}Recent writing</h2>
     <ul>
       {posts.map((p) => (
         <li>
