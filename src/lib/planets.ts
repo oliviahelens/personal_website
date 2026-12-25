@@ -5,6 +5,8 @@
 // The moon is near enough that where you stand shifts it, by up to a degree, so
 // it also needs the point on that map straight over your head.
 
+import returns from '../data/halley.json';
+
 const rad = Math.PI / 180;
 const cos = (d: number) => Math.cos(d * rad);
 const sin = (d: number) => Math.sin(d * rad);
@@ -32,7 +34,11 @@ function around(name: string, t: number): Vector {
   for (let i = 0; i < 8; i++) E -= (E - e * Math.sin(E) - mean * rad) / (1 - e * Math.cos(E));
   const x = a * (Math.cos(E) - e);
   const y = a * Math.sqrt(1 - e * e) * Math.sin(E);
-  const w = peri - node;
+  return tilted(x, y, peri - node, node, tilt);
+}
+
+// From the plane of an orbit, with the perihelion along x, to that of the earth's.
+function tilted(x: number, y: number, w: number, node: number, tilt: number): Vector {
   return [
     (cos(w) * cos(node) - sin(w) * sin(node) * cos(tilt)) * x + (-sin(w) * cos(node) - cos(w) * sin(node) * cos(tilt)) * y,
     (cos(w) * sin(node) + sin(w) * cos(node) * cos(tilt)) * x + (-sin(w) * sin(node) + cos(w) * cos(node) * cos(tilt)) * y,
@@ -49,11 +55,48 @@ function onSky([x, y, z]: Vector): [number, number] {
 
 const arrow = ([ra, dec]: [number, number]): Vector => [cos(dec) * cos(ra), cos(dec) * sin(ra), sin(dec)];
 
-export function wanderers(time: number, overhead: [number, number]) {
-  // Centuries since 2000. The orbits keep perfect time and the turning earth
-  // does not, so clocks drift from them: a minute now, hours in antiquity.
+// Centuries since 2000. The orbits keep perfect time and the turning earth does
+// not, so clocks drift from them: a minute now, hours in antiquity.
+function centuries(time: number) {
   const clock = (time / 86_400_000 - 10_957.5) / 36_525;
-  const t = clock + (32 * (clock + 1.8) ** 2 - 20) / 86_400 / 36_525;
+  return clock + (32 * (clock + 1.8) ** 2 - 20) / 86_400 / 36_525;
+}
+
+// Halley's comet, for the few months of each return when the eye can see it.
+// The planets pull it about, so every return from the year 66 to 2134 has an orbit
+// of its own: the Julian day it rounds the sun, how near, eccentricity, tilt,
+// perihelion and node. They are the orbit of 1986 carried back and forward under
+// that pull, with each return set to its recorded or predicted date.
+export function halley(time: number) {
+  const t = centuries(time);
+  const day = t * 36_525 + 2_451_545;
+  const n = returns.findIndex(([when]) => Math.abs(day - when) < 200);
+  if (n < 0) return;
+  const [when, q, e, tilt, w, node] = returns[n];
+  const a = q / (1 - e);
+  const mean = ((day - when) * 0.9856077 * rad) / a ** 1.5;
+  let E = Math.cbrt(6 * mean);
+  for (let i = 0; i < 12; i++) E -= (E - e * Math.sin(E) - mean) / (1 - e * Math.cos(E));
+  const p = tilted(a * (Math.cos(E) - e), a * Math.sqrt(1 - e * e) * Math.sin(E), w, node, tilt);
+  const earth = around('Earth', t);
+  const far = Math.hypot(...p);
+  const seen = (k: number) => onSky([p[0] * k - earth[0], p[1] * k - earth[1], p[2] * k - earth[2]]);
+  // Brighter once the sun has warmed it than on the way in.
+  const warmed = Math.max(0, Math.min(1, (day - when) / 20 + 0.5));
+  const magnitude = 4.6 - 1.3 * warmed + 5 * Math.log10(Math.hypot(...p.map((v, i) => v - earth[i]))) + 10 * Math.log10(far);
+  if (magnitude > 5.5) return;
+  // The tail streams straight away from the sun, longest when nearest to it.
+  const tail = Math.min(0.35, 0.22 / far ** 2) / far;
+  const next = returns[n + 1];
+  return {
+    magnitude,
+    tail: Array.from({ length: 61 }, (_, i) => seen(1 + (tail * i) / 60)),
+    back: next && new Date((next[0] - 2_440_587.5) * 86_400_000).getUTCFullYear(),
+  };
+}
+
+export function wanderers(time: number, overhead: [number, number]) {
+  const t = centuries(time);
   const earth = around('Earth', t);
   const planets = ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'].map((name) => {
     const p = around(name, t);

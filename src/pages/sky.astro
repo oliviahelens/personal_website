@@ -50,7 +50,7 @@ const places = [
   // Stars, lines and names from d3-celestial by Olaf Frohn (BSD, see
   // src/data/sky-LICENSE.txt), down to magnitude 5.5: about what the eye can see.
   import sky from '../data/sky.json';
-  import { phaseName, wanderers } from '../lib/planets';
+  import { halley, phaseName, wanderers } from '../lib/planets';
 
   type Place = { name: string; lat: number; lon: number; zone: string };
   type Point = [number, number];
@@ -246,10 +246,57 @@ const places = [
     }
     ctx.globalAlpha = 1;
 
+    // A comet, if it is one of those years: a soft head, and a tail that opens and
+    // fades away from the sun.
+    const comet = halley(time);
+    if (comet) {
+      const path: Point[] = [];
+      for (const at of comet.tail) {
+        const p = put(...at);
+        if (inside(p, -r)) path.push(p);
+        else if (path.length) break;
+      }
+      const bright = Math.max(0.4, Math.min(1, (5.8 - comet.magnitude) / 3.5));
+      const head = put(...comet.tail[0]);
+      if (path.length > 1) {
+        const long = path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - path[i][0], p[1] - path[i][1]), 0);
+        const wide = Math.min(16 * scale, long * 0.13);
+        // One edge of it, or any line between: s runs from -1 to 1 across the tail.
+        const along = (s: number) =>
+          path.map(([x, y], i): Point => {
+            const [a, b] = [path[Math.max(0, i - 1)], path[Math.min(path.length - 1, i + 1)]];
+            const step = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+            const off = s * (1.6 * scale + (wide * i) / path.length);
+            return [x - ((b[1] - a[1]) / step) * off, y + ((b[0] - a[0]) / step) * off];
+          });
+        const fade = ctx.createLinearGradient(...path[0], ...path[path.length - 1]);
+        for (const [at, alpha] of [[0, 0.62], [0.35, 0.3], [1, 0]]) fade.addColorStop(at, `rgba(255, 246, 220, ${alpha * bright})`);
+        ctx.fillStyle = ctx.strokeStyle = fade;
+        ctx.beginPath();
+        for (const p of [...along(-1), ...along(1).reverse()]) ctx.lineTo(...p);
+        ctx.fill();
+        ctx.lineWidth = 0.8;
+        for (const s of [-0.55, 0, 0.55]) {
+          ctx.beginPath();
+          for (const p of along(s)) ctx.lineTo(...p);
+          ctx.stroke();
+        }
+      }
+      if (inside(head, -9)) {
+        const glow = ctx.createRadialGradient(...head, 0, ...head, 9 * scale);
+        for (const [at, alpha] of [[0, 1], [0.3, 0.7], [1, 0]]) glow.addColorStop(at, `rgba(255, 250, 232, ${alpha * bright})`);
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(...head, 9 * scale, 0, 7);
+        ctx.fill();
+      }
+    }
+
     // The moon and planets, a little larger than life. The moon's bright side
     // faces the sun, wherever that is under the horizon.
     const { planets, moon, sun, phase } = wanderers(time, overhead());
     extras = [{ name: 'Moon', note: phaseName(phase), at: moon }, ...planets.map((p) => ({ ...p, note: '' })), pleiades];
+    if (comet) extras.unshift({ name: 'Halley’s Comet', note: comet.back ? `back in ${comet.back}` : '', at: comet.tail[0] });
     for (const { name, at } of planets) {
       const p = put(...at);
       if (!inside(p)) continue;
