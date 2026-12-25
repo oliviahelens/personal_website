@@ -6,7 +6,8 @@ import Base from '../layouts/Base.astro';
 
   <p>Try the <a href="/">home page</a> or see my <a href="/reading">bookshelves</a>.</p>
 
-  <div class="shelf" aria-hidden="true"><span class="book"><span>404</span></span></div>
+  {/* Borges's narrator loses the Book of Sand on a library's shelves. */}
+  <div class="shelf"><a class="book" href="/book-of-sand" aria-label="A lost book"><span>404</span></a></div>
 </Base>
 
 <style>
@@ -46,6 +47,11 @@ import Base from '../layouts/Base.astro';
       linear-gradient(90deg, rgb(0 0 0 / 0.28), rgb(255 255 255 / 0.14) 22%, transparent 55%, rgb(0 0 0 / 0.25)),
       #ad4537;
     color: #fffbec;
+    text-decoration: none;
+    transition: transform 0.18s ease;
   }
+  .book:hover, .book:focus-visible { color: #fffbec; transform: translateY(-0.6rem) rotate(calc(-1 * var(--lean))); }
+  .book:focus-visible { outline: 2px solid var(--poppy); outline-offset: 1px; }
+  @media (prefers-reduced-motion: reduce) { .book { transition: none; } }
   .book span { writing-mode: vertical-rl; letter-spacing: 0.08em; }
 </style>
