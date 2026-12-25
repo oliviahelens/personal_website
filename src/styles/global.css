@@ -618,9 +618,6 @@ ul.music-people { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); g
 }
 
 @media (max-width: 36rem) {
-  .home-art {
-    float: none;
-    width: 12rem;
-    margin: 0.5rem auto 1.75rem;
-  }
+  /* Phones: the bio comes straight after the name. */
+  .home-art { display: none; }
 }

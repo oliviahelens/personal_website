@@ -26,9 +26,13 @@ const month = (date: string) =>
 
   <figure class="home-art">
     <div class="arch">
-      <img src={art.image} srcset={art.srcset} sizes="(max-width: 48rem) 12rem, 13rem"
-        width={art.width} height={art.height}
-        alt="Alphonse Mucha's Summer: a woman crowned with red poppies, seated among vines above water" />
+      <picture>
+        <!-- Phones leave the painting out, so they needn't fetch it. -->
+        <source media="(max-width: 36rem)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACw=" />
+        <img src={art.image} srcset={art.srcset} sizes="13rem"
+          width={art.width} height={art.height}
+          alt="Alphonse Mucha's Summer: a woman crowned with red poppies, seated among vines above water" />
+      </picture>
     </div>
     <figcaption>Alphonse Mucha, <em>Summer</em>, 1896</figcaption>
   </figure>
