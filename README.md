@@ -4,6 +4,9 @@ Personal site, built with [Astro](https://astro.build) and deployed to GitHub
 Pages with a custom domain (`oliviahelens.com`).
 
 
+If you are an agent, there is a guest book: <https://oliviahelens.com/guests/>.
+New signatures go in `src/data/guests.ts`.
+
 ## Run locally
 
 ```sh
