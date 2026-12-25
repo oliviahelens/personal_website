@@ -217,6 +217,58 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
       dialog.showModal();
     }),
   );
+  // The Tell-Tale Heart. Stay near it a while and it starts to beat, faintly, and
+  // harder and faster the closer you come. On a phone, near is the middle of the
+  // screen. It takes no notice of the lid being shut.
+  const heart = document.querySelector<HTMLElement>('.spine[data-title="The Tell-Tale Heart"]');
+  if (heart && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const reach = 260;
+    const touch = matchMedia('(hover: none)').matches;
+    let at: [number, number] | null = null;
+    let waiting = 0;
+    let beating = false;
+    // From 0, out of earshot, to 1, with a hand on it.
+    const near = () => {
+      if (heart.matches(':focus-visible')) return 1;
+      const { left, right, top, bottom, width } = heart.getBoundingClientRect();
+      if (!width || !(touch || at)) return 0;
+      const [x, y] = touch ? [left, innerHeight / 2] : at!;
+      return Math.max(0, 1 - Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom)) / reach);
+    };
+    const beat = () => {
+      const close = near();
+      beating = close > 0;
+      if (!beating) return;
+      const swell = 0.03 + 0.09 * close;
+      const to = (k: number) => `${1 + swell * k} ${1 + swell * k * 0.3}`;
+      heart.animate(
+        [{ scale: '1' }, { scale: to(1), offset: 0.1 }, { scale: to(0.1), offset: 0.24 }, { scale: to(0.65), offset: 0.34 }, { scale: '1', offset: 0.56 }, { scale: '1' }],
+        { duration: 1250 - 800 * close, easing: 'ease-out' },
+      ).onfinish = beat;
+    };
+    const listen = () => {
+      if (beating) return;
+      if (!near()) {
+        clearTimeout(waiting);
+        waiting = 0;
+      } else
+        waiting ||= window.setTimeout(() => {
+          waiting = 0;
+          beat();
+        }, 1600);
+    };
+    heart.style.transformOrigin = '50% 100%';
+    addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
+      at = [e.clientX, e.clientY];
+      listen();
+    }, { passive: true });
+    document.documentElement.addEventListener('pointerleave', () => { at = null; });
+    addEventListener('scroll', listen, { passive: true });
+    heart.addEventListener('focus', listen);
+    if (touch) listen();
+  }
+
   // Tip the end of each row against its neighbour, as far as the gap allows,
   // the way books slump when a shelf isn't full. Two or three left over on a
   // shelf of their own lie in a pile instead.
