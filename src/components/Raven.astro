@@ -59,9 +59,11 @@
     font-style: italic;
     white-space: nowrap;
   }
+  /* On a phone there is no room beside the text, so the bookcase makes some. */
   @media (max-width: 36.5rem) {
-    .raven { right: 0.2rem; width: 5.2rem; }
-    .quoth { right: 4.1rem; bottom: 4.7rem; }
+    :global(.bookcase:has(.raven:not([hidden]))) { margin-top: 7.2rem; }
+    .raven { right: 1%; }
+    .quoth { right: calc(1% + 7.9rem); }
   }
   @media (prefers-reduced-motion: reduce) {
     .raven { transition: none; }
