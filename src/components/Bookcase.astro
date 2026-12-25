@@ -4,6 +4,7 @@
 import type { Shelf } from '../lib/goodreads';
 import { QUOTES } from '../data/quotes';
 import { PAGES, PLAYED, SPINE_COLOURS, SPINE_TITLES } from '../data/shelves';
+import Raven from './Raven.astro';
 
 interface Props {
   shelves: Shelf[];
@@ -107,6 +108,7 @@ const LONG = 25;
 const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
 ---
 <div class="bookcase">
+  <Raven />
   {cases.map(({ label, spines }) => (
     <section>
       <h2><span>{label}</span></h2>
@@ -140,7 +142,7 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
 
   <dialog class="pulled" aria-labelledby="pulled-title">
     <img alt="" />
-    <div>
+    <div class="about">
       <h3 id="pulled-title"></h3>
       <p class="by"></p>
       <p class="stars"></p>
@@ -214,9 +216,79 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
       visit.href = page ?? '';
       visit.textContent = pageLabel ?? '';
       part<HTMLAnchorElement>('.goodreads a').href = spine.href;
+      const loops = !!title?.startsWith('Gödel, Escher, Bach');
+      dialog.classList.toggle('loops', loops);
+      if (loops) dialog.append(bookcaseIn(spine));
+      if (title?.startsWith('The Nine Billion Names')) tellTheSky();
       dialog.showModal();
     }),
   );
+
+  // See the planisphere, where the stars take it from here.
+  function tellTheSky() {
+    try {
+      sessionStorage.getItem('names') ?? sessionStorage.setItem('names', 'told');
+    } catch {}
+  }
+
+  // Gödel, Escher, Bach has its own shelf in it, with the book there to pull out
+  // again, smaller, shelf and all. "Put it back" comes up a level. Go down far enough
+  // and, this being a strange loop, you are back where you started.
+  function bookcaseIn(spine: HTMLElement) {
+    const li = spine.closest('li')!;
+    const n = [...li.parentElement!.children].indexOf(li);
+    const shelf = li.closest('section')!.cloneNode(true) as HTMLElement;
+    shelf.inert = true;
+    shelf.querySelector('.show-all')?.remove();
+    const books = shelf.querySelector<HTMLElement>('.case')!;
+    books.classList.remove('folded');
+    [...books.children].forEach((b, i) => {
+      if (i === n) b.classList.add('itself');
+      else if (i < n - 9 || i > n + 5) b.remove();
+    });
+    resized.observe(books); // to lean them again
+    const tiny = Object.assign(document.createElement('div'), { className: 'tiny' });
+    const pull = Object.assign(document.createElement('button'), { type: 'button', className: 'again' });
+    pull.setAttribute('aria-label', `Pull out ${spine.textContent} again`);
+    tiny.append(pull, shelf);
+    return tiny;
+  }
+  const smaller = () => [...dialog.querySelectorAll<HTMLElement>('.smaller')];
+  const focusOn = (card: HTMLElement) => card.querySelector<HTMLElement>(':scope > .tiny > .again')?.focus({ preventScroll: true });
+  dialog.addEventListener('click', (e) => {
+    const card = (e.target as HTMLElement).closest('.again')?.closest<HTMLElement>('.pulled');
+    if (!card || card.querySelector('.smaller')) return;
+    if (card.getBoundingClientRect().width < 24) {
+      smaller()[0]?.remove();
+      return focusOn(dialog);
+    }
+    const next = document.createElement('div');
+    for (const { name } of dialog.attributes) if (name.startsWith('data-astro')) next.setAttribute(name, '');
+    next.classList.add('pulled', 'loops', 'smaller');
+    next.append(...[...card.children].map((c) => c.cloneNode(true)));
+    next.querySelectorAll('[id]').forEach((c) => c.removeAttribute('id'));
+    card.append(next);
+    focusOn(next);
+  });
+  const up = (card: HTMLElement) => {
+    const from = card.parentElement!;
+    card.remove();
+    focusOn(from);
+  };
+  dialog.addEventListener('submit', (e) => {
+    const card = (e.target as HTMLElement).closest<HTMLElement>('.smaller');
+    if (!card) return;
+    e.preventDefault();
+    up(card);
+  });
+  dialog.addEventListener('cancel', (e) => {
+    const card = smaller().at(-1);
+    if (!card) return;
+    e.preventDefault();
+    up(card);
+  });
+  dialog.addEventListener('close', () => dialog.querySelectorAll('.tiny, .smaller').forEach((c) => c.remove()));
+
   // The Tell-Tale Heart. Stay near it a while and it starts to beat, faintly, and
   // harder and faster the closer you come. On a phone, near is the middle of the
   // screen. It takes no notice of the lid being shut.
@@ -513,7 +585,7 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
     background: var(--bg);
     color: var(--fg);
   }
-  .pulled[open] { display: flex; gap: 1.3rem; animation: pull 0.25s ease-out; }
+  .pulled[open], .smaller { display: flex; gap: 1.3rem; animation: pull 0.25s ease-out; }
   .pulled::backdrop { background: rgb(20 18 10 / 0.55); }
   .pulled img { width: 9rem; align-self: flex-start; border-radius: 2px; box-shadow: 0 3px 12px rgb(0 0 0 / 0.35); }
   .pulled h3 { margin: 0; font-size: 1.1rem; line-height: 1.3; }
@@ -540,6 +612,36 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
     font-size: 0.82rem;
     cursor: pointer;
   }
+
+  /* The bookcase in the book, at half size, and the smaller book out of it. */
+  .loops { flex-wrap: wrap; }
+  .loops > .about { flex: 1; min-width: 0; }
+  .pulled :global(.tiny) {
+    position: relative;
+    isolation: isolate; /* or its button would lie over the smaller book */
+    flex: 0 0 100%;
+    height: calc((var(--row) + 2.2rem) / 2);
+    overflow: hidden;
+    border-radius: 2px;
+  }
+  .pulled :global(.tiny section) {
+    box-sizing: border-box;
+    width: 200%;
+    border: solid var(--wood);
+    border-width: 0 0.7rem;
+    transform: scale(0.5);
+    transform-origin: 0 0;
+  }
+  .pulled :global(.again) { position: absolute; inset: 0; z-index: 1; width: 100%; margin: 0; border: 0; background: none; cursor: pointer; }
+  .pulled :global(.again:hover + section .itself .spine) { transform: translateY(-0.6rem); }
+  .smaller {
+    position: absolute;
+    inset: 0;
+    width: auto;
+    scale: 0.5;
+    transform-origin: 90% 94%;
+    box-shadow: 0 6px 30px rgb(0 0 0 / 0.5);
+  }
   @keyframes pull { from { transform: translateY(2rem) scale(0.94); opacity: 0; } }
 
   @media (max-width: 26rem) {
@@ -548,6 +650,6 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
   }
   @media (prefers-reduced-motion: reduce) {
     .spine { transition: none; }
-    .pulled[open] { animation: none; }
+    .pulled[open], .smaller { animation: none; }
   }
 </style>

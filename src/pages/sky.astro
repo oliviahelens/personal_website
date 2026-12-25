@@ -165,9 +165,40 @@ const places = [
     return [Math.atan2(y, x) / rad, Math.atan2(z, Math.hypot(x, y)) / rad];
   }
 
+  // Once somebody has taken down The Nine Billion Names of G-d, the stars go out
+  // here, "without any fuss": one now and then, and then more and more of them.
+  // The moon and planets are not stars. It lasts until the tab is shut, or until
+  // tonight's sky is asked for.
+  const LAST = 100; // seconds until the last of them
+  let since = 0;
+  let going = 0;
+  const ends = new Float32Array(sky.stars.length / 4);
+  function count() {
+    try {
+      const told = sessionStorage.getItem('names');
+      if (!told || since) return;
+      since = Number(told) || Date.now() + 3000;
+      sessionStorage.setItem('names', String(since));
+    } catch {
+      return;
+    }
+    // The brighter ones a little sooner, or nobody would notice.
+    const order = [...ends.keys()].map((i) => [Math.random() + sky.stars[i * 4 + 2] * 0.007, i]).sort((a, b) => a[0] - b[0]);
+    order.forEach(([, i], n) => (ends[i] = LAST * ((n + 1) / order.length) ** 0.4));
+    dim();
+  }
+  function dim() {
+    clearTimeout(going);
+    if (!since || document.hidden) return;
+    draw();
+    if (Date.now() - since < (LAST + 3) * 1000) going = window.setTimeout(() => requestAnimationFrame(dim), 70);
+  }
+
   function draw() {
     if (!size) return;
     aim();
+    const gone = since ? Math.max(0, (Date.now() - since) / 1000) : 0;
+    const left = Math.max(0, 1 - (gone / LAST) ** 2); // of the figures, which go with their stars
     const c = size / 2;
     const r = radius();
     const font = getComputedStyle(document.body).fontFamily;
@@ -217,6 +248,7 @@ const places = [
       const on = con.id === picked;
       ctx.strokeStyle = on ? '#e9a39a' : 'rgba(188, 208, 192, 0.38)';
       ctx.lineWidth = on ? 1.8 : 1;
+      ctx.globalAlpha = left;
       ctx.beginPath();
       for (const line of con.lines) {
         let last: Point | null = null;
@@ -235,10 +267,11 @@ const places = [
     const scale = Math.max(0.72, Math.min(1.1, size / 640));
     for (let i = 0; i < sky.stars.length; i += 4) {
       const p = put(sky.stars[i] / 100, sky.stars[i + 1] / 100);
-      if (!inside(p)) continue;
+      const lit = gone ? Math.min(1, 1 + (ends[i / 4] - gone) / 1.6) : 1;
+      if (lit <= 0 || !inside(p)) continue;
       const mag = sky.stars[i + 2] / 10;
       const colour = sky.stars[i + 3] / 10;
-      ctx.globalAlpha = Math.min(1, 1.15 - mag * 0.13);
+      ctx.globalAlpha = Math.min(1, 1.15 - mag * 0.13) * lit;
       ctx.fillStyle = colour < 0.1 ? '#d5e6f2' : colour > 1.2 ? '#f5c48f' : '#fff6dc';
       ctx.beginPath();
       ctx.arc(...p, Math.max(0.5, 3.5 - mag * 0.56) * scale, 0, 7);
@@ -295,7 +328,7 @@ const places = [
     // The moon and planets, a little larger than life. The moon's bright side
     // faces the sun, wherever that is under the horizon.
     const { planets, moon, sun, phase } = wanderers(time, overhead());
-    extras = [{ name: 'Moon', note: phaseName(phase), at: moon }, ...planets.map((p) => ({ ...p, note: '' })), pleiades];
+    extras = [{ name: 'Moon', note: phaseName(phase), at: moon }, ...planets.map((p) => ({ ...p, note: '' })), ...(left > 0.4 ? [pleiades] : [])];
     if (comet) extras.unshift({ name: 'Halley’s Comet', note: comet.back ? `back in ${comet.back}` : '', at: comet.tail[0] });
     for (const { name, at } of planets) {
       const p = put(...at);
@@ -344,11 +377,13 @@ const places = [
     if (chosen) {
       ctx.font = `${small ? 12 : 14}px ${font}`;
       ctx.fillStyle = '#fff6dc';
+      ctx.globalAlpha = left;
       for (const [name, con, ra, dec] of sky.named as [string, string, number, number][])
         if (con === picked) {
           const [x, y] = put(ra, dec);
           label(name, [x, y - 13]);
         }
+      ctx.globalAlpha = 1;
     }
     ctx.font = `${small ? 12 : 14}px ${font}`;
     ctx.fillStyle = '#fffbec';
@@ -363,6 +398,7 @@ const places = [
       }
     if (names.checked) {
       ctx.fillStyle = 'rgba(240, 217, 168, 0.85)';
+      ctx.globalAlpha = left;
       for (const rank of small ? [1] : [1, 2])
         for (const con of sky.constellations)
           if (con.rank === rank && con.id !== picked) label(con.name, put(con.at[0], con.at[1]));
@@ -371,7 +407,8 @@ const places = [
 
     const extra = extras.find((e) => e.name === picked);
     const [title, note] = chosen ? [chosen.name, chosen.en] : extra ? [extra.name, extra.note] : ['', ''];
-    pickedText.textContent = title + (note && `, ${note}`);
+    const said = title + (note && `, ${note}`);
+    if (pickedText.textContent !== said) pickedText.textContent = said;
     const day = toClock(time).toISOString().slice(0, 10);
     if (date.value !== day) date.value = day;
     whenText.textContent = new Date(time).toLocaleString('en-US', {
@@ -456,6 +493,10 @@ const places = [
   });
   document.querySelector('#tonight')!.addEventListener('click', () => {
     time = ninePm();
+    since = 0;
+    try {
+      sessionStorage.removeItem('names');
+    } catch {}
     draw();
   });
   names.addEventListener('change', draw);
@@ -485,6 +526,8 @@ const places = [
     draw();
   }).observe(canvas);
   document.fonts.ready.then(draw);
+  addEventListener('pageshow', count); // also on coming back to it
+  document.addEventListener('visibilitychange', dim);
 </script>
 
 <style>

@@ -1,0 +1,75 @@
+---
+// "Once upon a midnight dreary … in the bleak December." Between midnight and one,
+// that month, the Raven sits on top of the bookcase. It knows one word. The drawing
+// is H. L. Meyer's, from his British Birds of 1846, a year after the poem.
+---
+<div class="perch">
+  <button type="button" class="raven" aria-label="A raven" hidden>
+    <img src="/raven.webp" width="360" height="333" alt="" loading="lazy" decoding="async" />
+  </button>
+  <p class="quoth" aria-live="polite"></p>
+</div>
+
+<script>
+  const raven = document.querySelector<HTMLButtonElement>('.raven')!;
+  const quoth = document.querySelector<HTMLElement>('.quoth')!;
+  const come = () => {
+    const now = new Date();
+    raven.hidden = now.getMonth() !== 11 || now.getHours() !== 0;
+    if (raven.hidden) quoth.textContent = '';
+  };
+  come();
+  setInterval(come, 20_000);
+
+  let hush = 0;
+  raven.addEventListener('click', () => {
+    clearTimeout(hush);
+    quoth.textContent = '“Nevermore.”';
+    raven.classList.add('speaks');
+    hush = window.setTimeout(() => {
+      quoth.textContent = '';
+      raven.classList.remove('speaks');
+    }, 2600);
+  });
+</script>
+
+<style>
+  .perch { position: relative; height: 0; }
+  .raven {
+    position: absolute;
+    z-index: 1;
+    right: 7%;
+    bottom: -7px; /* its toes over the edge */
+    width: 6.6rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    transform-origin: 48% 95%;
+    transition: rotate 0.18s ease-out;
+  }
+  .raven img { display: block; width: 100%; height: auto; }
+  .raven.speaks { rotate: -5deg; }
+  .raven:focus-visible { outline: 2px solid var(--poppy); outline-offset: 3px; }
+  .quoth {
+    position: absolute;
+    right: calc(7% + 7.3rem);
+    bottom: 4.2rem;
+    margin: 0;
+    font-style: italic;
+    white-space: nowrap;
+  }
+  @media (max-width: 36.5rem) {
+    .raven { right: 5%; width: 5.2rem; }
+    .quoth { right: calc(5% + 4.6rem); bottom: 4.4rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .raven { transition: none; }
+    .raven.speaks { rotate: none; }
+  }
+  /* By night it needs a little lamplight. */
+  :global(:root[data-theme='dark']) .raven img { filter: brightness(1.4) drop-shadow(0 0 1px rgb(141 147 163 / 0.55)); }
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme='light'])) .raven img { filter: brightness(1.4) drop-shadow(0 0 1px rgb(141 147 163 / 0.55)); }
+  }
+</style>
