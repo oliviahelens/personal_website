@@ -594,30 +594,3 @@ ul.music-people { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); g
   line-height: 1;
   cursor: pointer;
 }
-
-/* Home page: one painting set into the bio, beside the text from the second
-   paragraph on, so the name and current role still come first. Its corners
-   follow the print's own rounded frame. */
-.home-art {
-  float: right;
-  width: 13rem;
-  margin: 0.35rem 0 1.25rem 2rem;
-}
-.home-art img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: 4.4% / 2.25%;
-}
-.home-art figcaption {
-  margin-top: 0.45rem;
-  color: var(--muted);
-  font-size: 0.75rem;
-  line-height: 1.35;
-  text-align: center;
-}
-
-@media (max-width: 36rem) {
-  /* Phones: the bio comes straight after the name. */
-  .home-art { display: none; }
-}

@@ -1,9 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
-import { localImage } from '../lib/images';
 import writing from '../data/writing.json';
 
-const art = localImage('/artwork/mucha-summer.jpg');
 // Written by scripts/recent-writing.mjs before each build.
 const posts: { title: string; link: string; date: string; cover?: string }[] = writing;
 const month = (date: string) =>
@@ -23,19 +21,6 @@ const month = (date: string) =>
   for Progress</a>, where I work on biosecurity and biotechnology policy. I
   also do biosecurity talent investment for <a
   href="https://bluedot.org/">BlueDot Impact</a>.</p>
-
-  <figure class="home-art">
-    <div class="arch">
-      <picture>
-        <!-- Phones leave the painting out, so they needn't fetch it. -->
-        <source media="(max-width: 36rem)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACw=" />
-        <img src={art.image} srcset={art.srcset} sizes="13rem"
-          width={art.width} height={art.height}
-          alt="Alphonse Mucha's Summer: a woman crowned with red poppies, seated among vines above water" />
-      </picture>
-    </div>
-    <figcaption>Alphonse Mucha, <em>Summer</em>, 1896</figcaption>
-  </figure>
 
   <p>Previously, I co-founded LincSwitch Therapeutics, where I helped build
   the founding R&amp;D team and led operations for the programmable lncRNA
@@ -107,9 +92,7 @@ const month = (date: string) =>
       object-fit: cover;
     }
   }
-  /* Its own section after the bio, clear of the painting. */
   .recent {
-    clear: both;
     margin-top: 2.75rem;
     padding-top: 1.75rem;
     border-top: 1px solid var(--rule);
@@ -135,23 +118,6 @@ const month = (date: string) =>
     margin-bottom: 0.6rem;
   }
   .recent time { display: block; margin-top: 0.25rem; color: var(--muted); font-size: 0.85rem; }
-
-  /* Wider screens: a Mucha-style arch around his painting, in the bookcase's bronze and sage. */
-  @media (min-width: 48.01rem) {
-    .home-art { width: 14.5rem; --bronze: #a17e55; --sage-mat: #bcd0c0; }
-    .arch {
-      padding: 0.6rem;
-      border: 2px solid var(--bronze);
-      border-radius: 8rem 8rem 1rem 1rem;
-      background: var(--sage-mat);
-      box-shadow: inset 0 0 0 3px var(--bg), inset 0 0 0 4px var(--bronze);
-    }
-    .home-art .arch img { border-radius: 7.3rem 7.3rem 0.8rem 0.8rem; }
-    :global(:root[data-theme='dark']) .home-art { --bronze: #8a6a45; --sage-mat: #2b3d39; }
-  }
-  @media (min-width: 48.01rem) and (prefers-color-scheme: dark) {
-    :global(:root:not([data-theme='light'])) .home-art { --bronze: #8a6a45; --sage-mat: #2b3d39; }
-  }
 
   /* Phones: a list, with the paintings small beside the titles. */
   @media (max-width: 36rem) {
