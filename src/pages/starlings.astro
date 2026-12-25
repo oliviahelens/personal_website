@@ -30,21 +30,21 @@ const motion = [
 const is = (name: string, figure: string, rule = '') => name + lead('=') + `<mn${rule && ` data-live="${rule}"`}>${figure}</mn>`;
 const comma = '<mo separator="true">,</mo><mspace width="0.2em"/>';
 const meanings = [
-  [v('x', 'i') + comma + v('v', 'i'), 'position (m) and velocity (m/s) of bird <i>i</i> at time <i>t</i>'],
-  [seven, 'the seven birds nearest to it'],
-  [v('r', 'ij'), `the line from bird <i>i</i> to bird <i>j</i>, ${math(v('x', 'j') + lead('−') + v('x', 'i'))}; its length is ${math(size(v('r', 'ij')))}`],
-  [hat('r', 'ij'), 'the direction from bird <i>i</i> to bird <i>j</i> (a unit vector)'],
-  [hat('v', 'i'), 'the direction bird <i>i</i> is flying (a unit vector)'],
-  [is(k('c'), '5.0', 'close'), 'closeness: the pull towards the seven'],
-  [is(k('l'), '2.4', 'room'), 'elbow room: how near two birds may come before they push apart'],
-  [is(k('s'), '20'), 'the strength of that push'],
-  [is(k('a'), '4.2', 'agree'), 'agreement: how closely a bird matches the velocity of the seven'],
-  [is(k('u'), '13'), 'the speed a bird settles to'],
-  [is(k('p'), '2.4'), 'how quickly it does'],
-  [v('h', 'i'), 'the pull of the roost, stronger with distance'],
-  [v('w', 'i'), 'the wind'],
-  [gap + v('f', 'i'), 'flight from the hawk'],
-  [v('e', 'i'), 'noise'],
+  [v('x', 'i') + comma + v('v', 'i'), 'Position (m) and velocity (m/s) of bird <i>i</i> at time <i>t</i>.'],
+  [seven, 'The seven nearest neighbours of bird <i>i</i>.'],
+  [v('r', 'ij'), `The vector from bird <i>i</i> to bird <i>j</i>, ${math(v('x', 'j') + lead('−') + v('x', 'i'))}; its length is ${math(size(v('r', 'ij')))}.`],
+  [hat('r', 'ij'), 'The direction from bird <i>i</i> to bird <i>j</i> (a unit vector).'],
+  [hat('v', 'i'), 'The direction bird <i>i</i> is flying (a unit vector).'],
+  [is(k('c'), '5.0', 'close'), 'How strongly bird <i>i</i> is drawn towards its neighbours.'],
+  [is(k('l'), '2.4', 'room'), 'How much elbow room bird <i>i</i> aims for, in metres.'],
+  [is(k('s'), '20'), 'How hard bird <i>i</i> “pushes away” when another bird is closer than that.'],
+  [is(k('a'), '4.2', 'agree'), 'How strongly bird <i>i</i> matches its neighbours’ average velocity.'],
+  [is(k('u'), '13'), 'Bird <i>i</i>’s cruising speed, in m/s.'],
+  [is(k('p'), '2.4'), 'How quickly bird <i>i</i> gets back to that speed after disruption.'],
+  [v('h', 'i'), 'Additional pull towards the whole flock’s roost, which drifts around the sky.'],
+  [v('w', 'i'), 'Wind.'],
+  [gap + v('f', 'i'), 'Getting away from the hawk, once it is within about 13 m.'],
+  [v('e', 'i'), 'Noise for realism.'],
 ];
 ---
 <Base
