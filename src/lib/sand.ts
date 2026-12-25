@@ -1,6 +1,7 @@
 // Pages for a book that has no first or last one and never shows the same one
 // twice: an unknown script, a number that follows from nothing, painted initials,
 // whole-page plates, and engravings.
+import { anchor } from './anchor';
 import { count as things, engrave } from './engraving';
 import { flourish, letter, room, type Width } from './hand';
 import { mix } from './brush';
@@ -235,11 +236,16 @@ export const fine = (wide: number) => (wide < 230 ? 3 : 2);
 
 // Whether a page is a plate, rather than writing.
 export const pictured = (layout: number) => seeded(layout)() < 0.46;
+// Or writing in plain columns.
+export const columned = (layout: number) => !pictured(layout) && seeded(layout)() < 0.6;
+
+// What is settled about a page beforehand, for the few that Borges described.
+export type Told = { folio: string; anchor?: boolean };
 
 // Writes one page. The layout seed says what goes where, and the letter seed only
 // which letters it is in, so the same page can be made to say something else.
 // Gives back where each letter stands.
-export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side: 'left' | 'right', inks: Inks, font: string, layout: number, letters: number, sky: Sky, facing?: string[]): Spot[] {
+export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side: 'left' | 'right', inks: Inks, font: string, layout: number, letters: number, sky: Sky, facing?: string[], told?: Told): Spot[] {
   const dpr = Math.min(fine(wide), window.devicePixelRatio || 1);
   [canvas.width, canvas.height] = [Math.round(wide * dpr), Math.round(tall * dpr)];
   const top = canvas.getContext('2d', { willReadFrequently: true })!;
@@ -335,7 +341,8 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
 
   top.setTransform(dpr, 0, 0, dpr, 0, 0);
   const margin = wide * 0.11;
-  const [base, power] = folio(chance);
+  const drawn = folio(chance);
+  const [base, power] = told ? [told.folio, ''] : drawn;
   const type = Math.max(9.5, wide * 0.046);
   const number = (x: number) => {
     top.fillStyle = facing?.[0] ?? red;
@@ -460,7 +467,7 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
   }
 
   const capital = kind === 'border' ? 7 : chance() < 0.72 ? (chance() < 0.5 ? 6 : 5) : 0; // how many lines the initial stands beside
-  const held = kind !== 'border' && chance() < 0.42 ? Math.floor(chance() * columns) : -1;
+  const held = kind !== 'border' && (chance() < 0.42 || told?.anchor) ? Math.floor(chance() * columns) : -1;
   const breadth = across * (columns === 1 ? 0.7 : 1);
   const deep = Math.ceil((breadth * 1.1) / row) + 1;
   const from = 7 + Math.floor(chance() * Math.max(1, rows - deep - 10));
@@ -536,6 +543,11 @@ export function page(canvas: HTMLCanvasElement, wide: number, tall: number, side
       if (capital) initial(pen, l, t, box, free ? (foot - t - box) * (0.55 + chance() * 0.45) : 0, free ? tall * 0.028 : 0, inks, facing, kind === 'border', unlike('initial', layout, upto(capitals), chance, 3), chance);
     });
   if (held < 0) return stand;
+  if (told?.anchor) {
+    // Small, as in a dictionary.
+    anchor(top, start + held * (across + gutter) + across / 2, head + (from - 0.3) * row + breadth * 0.53, breadth * 0.4, ink, seeded(layout + 3));
+    return stand;
+  }
   picture(start + held * (across + gutter) + (across - breadth) / 2, head + (from - 0.3) * row, breadth, breadth * 1.1, [small, 'engraving']);
   return stand;
 }
