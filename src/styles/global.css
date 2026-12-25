@@ -377,6 +377,17 @@ a:hover {
 
 .shelf { margin: 2.5rem 0; }
 
+/* Read, but not drawn. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Gallery — a simple masonry of artwork that respects each piece's aspect ratio. */
 .gallery {
   columns: 16rem;

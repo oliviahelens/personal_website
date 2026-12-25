@@ -1,4 +1,3 @@
-# Robots are welcome. There is a guest book: https://oliviahelens.com/guests/
 User-agent: *
 Allow: /
 

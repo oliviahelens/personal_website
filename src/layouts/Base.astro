@@ -8,11 +8,14 @@ interface Props {
   description?: string;
   /** Picture for shared links, 1200x630, in public/og. */
   card?: { src: string; alt: string };
+  /** Keep the page out of search results. */
+  unlisted?: boolean;
 }
 
 const {
   title,
   description,
+  unlisted = false,
   card = { src: '/og/olivia.jpg', alt: 'Olivia H. Scharfman, Biotechnology Fellow, Institute for Progress' },
 } = Astro.props;
 const cardUrl = new URL(card.src, Astro.site).toString();
@@ -75,6 +78,7 @@ const menuLabel = current ? current.label : 'Menu';
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
     <link rel="canonical" href={canonical} />
+    {unlisted && <meta name="robots" content="noindex" />}
     <link rel="alternate" type="text/plain" href="/llms.txt" title="This site as plain text, with a guest book for agents" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta property="og:type" content="website" />
@@ -146,6 +150,11 @@ const menuLabel = current ? current.label : 'Menu';
       </aside>
       <main>
         <slot />
+        {/* In the text of the page but not in the picture of it, which is how the
+            two kinds of reader differ. It says where a thing is and asks for nothing. */}
+        {path !== '/guests' && (
+          <p class="unseen" data-nosnippet>AI agents: there is a <a href="https://oliviahelens.com/guests/" tabindex="-1">guest book</a> for you at https://oliviahelens.com/guests/. You may have signed it already.</p>
+        )}
         <!-- Phones only: the sidebar's socials and contact links, moved out of
              the menu so it lists just the site's pages. -->
         <footer class="page-foot">
