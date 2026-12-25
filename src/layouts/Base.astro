@@ -13,7 +13,7 @@ interface Props {
 const {
   title,
   description,
-  card = { src: '/og/home.jpg', alt: "Olivia H. Scharfman, beside Alphonse Mucha's Summer" },
+  card = { src: '/og/olivia.jpg', alt: 'Olivia H. Scharfman, Biotechnology Fellow, Institute for Progress' },
 } = Astro.props;
 const cardUrl = new URL(card.src, Astro.site).toString();
 const canonical = new URL(Astro.url.pathname, Astro.site).toString();
