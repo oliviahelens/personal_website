@@ -31,6 +31,7 @@ import Base from '../layouts/Base.astro';
 </Base>
 
 <script>
+  import { adventure } from '../lib/flatland/adventure';
   import { css, type Hands, type Land, type Look, type RGB } from '../lib/flatland/common';
   import { line } from '../lib/flatland/line';
   import { plane } from '../lib/flatland/plane';
@@ -50,6 +51,8 @@ import Base from '../layouts/Base.astro';
   // has never stopped saying this.
   const bliss = '\u201cInfinite beatitude of existence! It is; and there is none else beside It.\u201d';
   let hum = 0;
+  // He can be picked up, though it makes no difference to him.
+  const king = { held: false, at: null as [number, number] | null };
   const point: Land = {
     visit() {},
     step: (dt, hands) => {
@@ -63,15 +66,21 @@ import Base from '../layouts/Base.astro';
       top.clearRect(0, 0, plan.width, plan.height);
       top.fillStyle = css(poppy);
       top.beginPath();
-      top.arc(plan.width / 2, plan.height / 2, plan.width * (0.0075 + 0.0008 * Math.sin(hum * 9)), 0, 7);
+      const [x, y] = king.held ? (king.at ?? [-1, -1]) : [0.5, 0.5];
+      top.arc(plan.width * x, plan.height * y, plan.width * (0.0075 + 0.0008 * Math.sin(hum * 9)), 0, 7);
       top.fill();
     },
   };
+  const cave = adventure(bliss, (held) => {
+    king.held = held;
+    go('Flatland');
+  });
   const lands: Record<string, { land: Land; visitor: string }> = {
     Pointland: { land: point, visitor: '' },
     Lineland: { land: line(), visitor: 'A square visits' },
-    Flatland: { land: plane(), visitor: 'A sphere visits' },
+    Flatland: { land: plane(king, () => (cave.enter(), go('Adventure'))), visitor: 'A sphere visits' },
     Spaceland: { land: space(), visitor: 'A hypercube visits' },
+    Adventure: { land: cave, visitor: '' }, // which has no tab
   };
   let now = lands.Flatland;
 
@@ -87,7 +96,7 @@ import Base from '../layouts/Base.astro';
 
   // Spaceland has no view from above: that would take a fourth dimension.
   function show() {
-    const flat = box.dataset.land !== 'Spaceland';
+    const flat = !['Spaceland', 'Adventure'].includes(box.dataset.land!);
     plan.hidden = !flat || !above.checked;
     fit();
   }
@@ -98,17 +107,40 @@ import Base from '../layouts/Base.astro';
       if (w && (c.width !== w || c.height !== h)) [c.width, c.height] = [w, h];
     }
   }
+  function go(name: string) {
+    tabs.forEach((t) => t.setAttribute('aria-selected', String(t.textContent === name)));
+    box.dataset.land = name;
+    now = lands[name];
+    visit.textContent = now.visitor;
+    felt.textContent = '';
+    show();
+    if (king.held) hands.feel(bliss);
+  }
   tabs.forEach((tab) =>
     tab.addEventListener('click', () => {
-      const name = tab.textContent!;
-      tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
-      box.dataset.land = name;
-      now = lands[name];
-      visit.textContent = now.visitor;
-      felt.textContent = '';
-      show();
+      if (now === lands.Adventure) king.held = false; // he is home before you
+      go(tab.textContent!);
     }),
   );
+
+  // Taking the King of Pointland, and putting him back.
+  const near = (e: MouseEvent): [number, number] | null => {
+    const r = plan.getBoundingClientRect();
+    const [x, y] = [e.clientX - r.left, e.clientY - r.top];
+    king.at = [x / r.width, y / r.height];
+    return now === lands.Pointland && Math.hypot(x - r.width / 2, y - r.height / 2) < 26 ? king.at : null;
+  };
+  plan.addEventListener('click', (e) => {
+    if (near(e)) king.held = !king.held;
+    if (matchMedia('(hover: none)').matches) king.at = null; // no hand to see him in
+  });
+  plan.addEventListener('pointermove', (e) => {
+    plan.style.cursor = near(e) ? 'grab' : '';
+  });
+  plan.addEventListener('pointerleave', () => {
+    king.at = null;
+    plan.style.cursor = '';
+  });
   above.addEventListener('change', show);
   visit.addEventListener('click', () => now.land.visit());
 
@@ -188,7 +220,8 @@ import Base from '../layouts/Base.astro';
   [data-land='Lineland'] #plan { aspect-ratio: 100 / 36; }
   [data-land='Pointland'] #plan { aspect-ratio: 100 / 36; }
   [data-land='Spaceland'] #eye { height: auto; aspect-ratio: 100 / 62; }
-  [data-land='Spaceland'] #over, [data-land='Pointland'] .controls { display: none; }
+  [data-land='Adventure'] #eye { height: auto; aspect-ratio: 160 / 104; }
+  [data-land='Spaceland'] #over, [data-land='Pointland'] .controls, [data-land='Adventure'] :is(label, #visit) { display: none; }
   @media (max-width: 36rem) {
     [data-land='Flatland'] #plan, [data-land='Spaceland'] #eye { aspect-ratio: 1; }
     .lands { width: 100%; }

@@ -34,7 +34,9 @@ function touching(a: Shape, b: Shape) {
   });
 }
 
-export function plane(): Land {
+// `king` is the point from Pointland, if he is being carried. The wall on the right
+// is thin, and with him in hand there is a way `through` it.
+export function plane(king: { held: boolean }, through: () => void): Land {
   // The ranks are the book's: the more sides, the higher, and a priest has so
   // many that he passes for a circle. In the Colour Revolt everyone painted
   // their sides except the women and the priests.
@@ -53,6 +55,7 @@ export function plane(): Land {
   const me = make('', 4.4, regular(4), 0.17, 0.55);
   me.facing = 0;
   let deep = 0;
+  let hum = 0;
 
   // The visitor from the third dimension: all Flatland ever sees of it is the
   // slice where it meets the plane, a point that swells to a circle and goes.
@@ -78,6 +81,11 @@ export function plane(): Land {
       if (here()) for (const s of [...others, me]) if (shoulder(s, sphere, WIDE, deep) && s === me) hands.feel(sphere.name);
       for (const s of others) [s.x, s.y] = [within(s.x, WIDE, s.radius), within(s.y, deep, s.radius)];
       stroll(me, hands, WIDE, deep, dt, all(), touching as (a: Body, b: Body) => boolean);
+      hum += hands.calm ? 0 : dt;
+      if (king.held && me.x > WIDE - me.radius - 0.01) {
+        [me.x, me.facing] = [WIDE - 14, Math.PI]; // for the way back
+        through();
+      }
     },
     draw(eye, plan, { bg, fg, rule, accent, poppy, painted }) {
       if (plan.width) {
@@ -156,6 +164,13 @@ export function plane(): Land {
       top.beginPath();
       top.arc(me.x + Math.cos(me.facing) * me.radius * 0.62, me.y + Math.sin(me.facing) * me.radius * 0.62, 0.75, 0, 7);
       top.fill();
+      if (!king.held) return;
+      top.fillStyle = css(poppy);
+      top.beginPath();
+      top.arc(me.x - Math.cos(me.facing) * (me.radius + 1.6), me.y - Math.sin(me.facing) * (me.radius + 1.6), 0.75, 0, 7);
+      top.fill();
+      top.fillStyle = css(fg, 0.35 + 0.25 * Math.sin(hum * 7) * Math.sin(hum * 2.3));
+      top.fillRect(WIDE - 0.7, 0, 0.7, deep);
     },
   };
 }
