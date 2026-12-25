@@ -1,5 +1,16 @@
 [
  {
+  "id": "88077",
+  "title": "The Magic Mountain",
+  "author": "Thomas Mann",
+  "rating": 0,
+  "readAt": null,
+  "dateAdded": "2026-12-24",
+  "shelf": "currently-reading",
+  "favorite": false,
+  "cover": "https://m.media-amazon.com/images/S/compressed.photo.goodreads.com/books/1645738968i/88077.jpg"
+ },
+ {
   "id": "57932409",
   "title": "Lena",
   "author": "qntm",
