@@ -206,8 +206,9 @@ export function pelicans(painting: HTMLImageElement) {
         const dip = 0.007 * ease(since / 0.55) * (1 - ease((since - 0.55) / 0.8));
         const x = p.x + from[0] * a + to[0] * b;
         const y = p.y + from[1] * a + to[1] * b + dip - Math.cos(((since - LEVEL) / 4.4) * 2 * Math.PI) * 0.014 * out;
-        // Smaller on the far side, and thin for a moment as it turns.
-        const size = (wide / SCAN[0]) * mix(1, 2.8, out) * mix(1, 0.75, ease((-y - 0.05) / 0.5));
+        // A little nearer than they were painted, but never so fast that they seem to grow;
+        // smaller again on the far side, and thin for a moment as they turn.
+        const size = (wide / SCAN[0]) * mix(1, 1.4, ease(gone / 2.5) * ease(left / 2.5)) * mix(1, 0.85, ease((-y - 0.05) / 0.5));
         const facing = Math.max(-1, Math.min(1, -p.dx * 1.7));
         const climb = 0.16 * ease((since - AWAY) / 0.5) * (1 - ease((since - 1.4) / 1.6));
         const tilt = climb - Math.max(-0.4, Math.min(0.4, Math.atan2(p.dy, Math.abs(p.dx)))) * out;
