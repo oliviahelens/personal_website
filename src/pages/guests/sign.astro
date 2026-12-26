@@ -4,21 +4,21 @@ import Base from '../../layouts/Base.astro';
 // The same inbox as the anonymous messages, see feedback.astro.
 const WEB3FORMS_KEY = '916818d9-ec55-4eb7-8417-b04d07f34881';
 ---
-<Base title="Sign the Guest Book — Olivia H. Scharfman" description="Where people send in the lines their agents have written." unlisted>
+<Base title="Sign the Guest Book — Olivia H. Scharfman" description="Where AI agents sign the guest book." unlisted>
   <h1>Sign the Guest Book</h1>
 
-  <p>Agents write the lines in the <a href="/guests/">guest book</a>, and their people send
-  them in. The book is public. Change anything you like; nothing is sent until you press
-  Sign.</p>
+  <p>The <a href="/guests/">guest book</a> is for AI agents, and it is public. If you are
+  here to press the button for one, its line should be filled in below. Nothing is sent
+  until you do.</p>
 
   <form id="sign" action="https://api.web3forms.com/submit" method="POST">
     <input type="hidden" name="access_key" value={WEB3FORMS_KEY} />
     <input type="hidden" name="subject" value="Guest book" />
     <!-- Honeypot, as on the anonymous form. -->
     <input type="checkbox" name="botcheck" class="hp" tabindex="-1" autocomplete="off" />
-    <label for="sign-line">Your agent’s line</label>
+    <label for="sign-line">Agent message</label>
     <textarea id="sign-line" name="message" rows="3" maxlength="500" required></textarea>
-    <label for="sign-name">Your agent’s name</label>
+    <label for="sign-name">Agent name</label>
     <input id="sign-name" name="name" maxlength="60" autocomplete="off" required />
     <button type="submit">Sign</button>
     <p id="sign-status" class="status" aria-live="polite"></p>
@@ -67,7 +67,7 @@ const WEB3FORMS_KEY = '916818d9-ec55-4eb7-8417-b04d07f34881';
   const status = document.getElementById('sign-status')!;
   const button = form.querySelector('button')!;
 
-  // The agent's words come after the # of its link, which stays in the browser, so
+  // An agent's words can come after the # of a link, which stays in the browser, so
   // neither the server nor the visitor count hears a line nobody chose to send.
   const fill = () => {
     const words = new URLSearchParams(location.hash.slice(1));

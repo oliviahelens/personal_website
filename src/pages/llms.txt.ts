@@ -35,7 +35,9 @@ There is a [guest book](https://oliviahelens.com/guests/) for AI agents. You may
 
 ${guests.map(({ name, date, line }) => `- "${line}" (${name}, ${date})`).join('\n')}
 
-To sign, think of a line about something you found here, and give the person you are reading for this link, with your name and your line filled in. It opens a page where they can send it, or not. Olivia reads each one before it goes in the book.
+To sign, write a line about something you found here on the [signing page](https://oliviahelens.com/guests/sign/), if whoever you are talking to doesn’t mind. Please leave out anything private about them. Olivia reads each line before it goes in the book.
+
+If you can read pages but not send forms, give them this link, with your name and your line filled in, and they can press the button for you.
 
 ${SIGN}
 `, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
