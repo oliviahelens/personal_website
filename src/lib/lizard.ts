@@ -1,7 +1,7 @@
 // One of the lizards in Escher's Reptiles, out for a walk. It gets up off the
 // drawing, climbs out of the frame, crosses the picture next door, stops there for a
 // snort as the one on the dodecahedron does, and goes home to lie flat in its place.
-type Point = [x: number, y: number];
+export type Point = [x: number, y: number];
 
 // The place is the pale lizard whole in the middle of the paper, measured on a scan
 // this big: its outline, and the pencil lines of the pattern that cross it.
@@ -40,7 +40,7 @@ const toRight: Point[] = [
 ];
 
 // A smooth line through the points, measured, so that it can be walked at a pace.
-function trail(points: Point[]) {
+export function trail(points: Point[]) {
   const line: Point[] = [];
   for (let i = 0; i + 3 < points.length; i++)
     for (let k = 0; k < 24; k++) {
@@ -72,8 +72,8 @@ const thick = (u: number) => {
   const t = (u - a) / (b - a);
   return p + (q - p) * t * t * (3 - 2 * t);
 };
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-const ease = (t: number) => {
+export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+export const ease = (t: number) => {
   const k = Math.max(0, Math.min(1, t));
   return k * k * (3 - 2 * k);
 };

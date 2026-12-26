@@ -69,7 +69,16 @@ const shape = (art: Artwork) => (!art.panels?.length && art.width && art.height 
 
 <script>
   import { lizard } from '../lib/lizard';
+  import { pelicans } from '../lib/pelicans';
+  import { keepTime } from '../lib/watches';
 
-  const print = document.querySelector<HTMLImageElement>('.artwork img[alt^="Reptiles"]');
-  if (print && !matchMedia('(prefers-reduced-motion: reduce)').matches) lizard(print);
+  const find = (which: string, then: (img: HTMLImageElement) => void) => {
+    const img = document.querySelector<HTMLImageElement>(`.artwork img${which}`);
+    if (img) then(img);
+  };
+  find('[src*="persistence-of-memory"]', keepTime);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    find('[alt^="Reptiles"]', lizard);
+    find('[src*="half-moon-bay"]', pelicans);
+  }
 </script>
