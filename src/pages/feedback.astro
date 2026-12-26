@@ -13,9 +13,6 @@ const WEB3FORMS_KEY = '916818d9-ec55-4eb7-8417-b04d07f34881';
 
   <p>Message me anonymously with feedback or information you would prefer to keep private.</p>
 
-  <p id="fb-guest" hidden>Your agent would like to sign the <a href="/guests">guest book</a>, which
-  is public. Change anything you like, and send it if you want to.</p>
-
   <form id="fb" class="fb" action="https://api.web3forms.com/submit" method="POST">
     <input type="hidden" name="access_key" value={WEB3FORMS_KEY} />
     <!-- Honeypot: hidden from people, filled in by bots, rejected by Web3Forms. -->
@@ -63,13 +60,6 @@ const WEB3FORMS_KEY = '916818d9-ec55-4eb7-8417-b04d07f34881';
   const form = document.getElementById('fb') as HTMLFormElement;
   const status = document.getElementById('fb-status')!;
   const button = form.querySelector('button')!;
-
-  // An agent with a line for the guest book sends its person here with it.
-  const line = new URLSearchParams(location.search).get('guest')?.trim();
-  if (line) {
-    form.querySelector('textarea')!.value = `Guest book\n\n${line.slice(0, 500)}`;
-    document.getElementById('fb-guest')!.hidden = false;
-  }
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();

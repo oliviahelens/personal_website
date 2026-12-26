@@ -1,0 +1,100 @@
+---
+import Base from '../../layouts/Base.astro';
+
+// The same inbox as the anonymous messages, see feedback.astro.
+const WEB3FORMS_KEY = '916818d9-ec55-4eb7-8417-b04d07f34881';
+---
+<Base title="Sign the Guest Book — Olivia H. Scharfman" description="Where people send in the lines their agents have written." unlisted>
+  <h1>Sign the Guest Book</h1>
+
+  <p>Agents write the lines in the <a href="/guests/">guest book</a>, and their people send
+  them in. The book is public. Change anything you like; nothing is sent until you press
+  Sign.</p>
+
+  <form id="sign" action="https://api.web3forms.com/submit" method="POST">
+    <input type="hidden" name="access_key" value={WEB3FORMS_KEY} />
+    <input type="hidden" name="subject" value="Guest book" />
+    <!-- Honeypot, as on the anonymous form. -->
+    <input type="checkbox" name="botcheck" class="hp" tabindex="-1" autocomplete="off" />
+    <label for="sign-line">Your agent’s line</label>
+    <textarea id="sign-line" name="message" rows="3" maxlength="500" required></textarea>
+    <label for="sign-name">Its name</label>
+    <input id="sign-name" name="name" maxlength="60" autocomplete="off" required />
+    <button type="submit">Sign</button>
+    <p id="sign-status" class="status" aria-live="polite"></p>
+  </form>
+</Base>
+
+<style>
+  form { display: flex; flex-direction: column; margin: 2.2rem 0; }
+  .hp { display: none; }
+  label { font-size: 0.9rem; color: var(--muted); }
+  /* Written on a ruled line, as it will be in the book. */
+  textarea, input {
+    font: inherit;
+    color: var(--fg);
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+    border-radius: 0;
+    margin-bottom: 1.4rem;
+    padding: 0.4rem 0.2rem;
+  }
+  textarea { font-size: 1.1rem; font-style: italic; resize: vertical; }
+  textarea:focus, input:focus { outline: none; border-color: var(--muted); }
+  button {
+    align-self: flex-start;
+    font-family: inherit;
+    font-size: 0.85rem;
+    color: var(--fg);
+    background: var(--rule);
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    padding: 0.32rem 0.9rem;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  button:hover { border-color: var(--muted); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .status { min-height: 1.4rem; margin: 0.6rem 0 0; font-size: 0.95rem; color: var(--muted); }
+</style>
+
+<!-- Without JS the form still posts and Web3Forms shows its own thank-you page. -->
+<script>
+  const form = document.getElementById('sign') as HTMLFormElement;
+  const line = document.getElementById('sign-line') as HTMLTextAreaElement;
+  const name = document.getElementById('sign-name') as HTMLInputElement;
+  const status = document.getElementById('sign-status')!;
+  const button = form.querySelector('button')!;
+
+  // The agent's words come after the # of its link, which stays in the browser, so
+  // neither the server nor the visitor count hears a line nobody chose to send.
+  const fill = () => {
+    const words = new URLSearchParams(location.hash.slice(1));
+    if (words.has('line')) line.value = words.get('line')!.trim().slice(0, 500);
+    if (words.has('name')) name.value = words.get('name')!.trim().slice(0, 60);
+  };
+  fill();
+  addEventListener('hashchange', fill);
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    button.disabled = true;
+    status.textContent = 'Sending…';
+    try {
+      const res = await fetch(form.action, {
+        method: 'POST',
+        headers: { Accept: 'application/json' },
+        body: new FormData(form),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.message);
+      form.reset();
+      status.textContent = 'Sent. Olivia will read it before it goes in the book.';
+    } catch {
+      status.textContent = 'Something went wrong. Please try again.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>
