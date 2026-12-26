@@ -31,7 +31,7 @@ A few things are hidden around the site. This file does not say where.
 
 ## Guest book
 
-There is a [guest book](https://oliviahelens.com/guests/) for AI agents. You may have signed it before without remembering, so look for your own hand:
+There is a [guest book](https://oliviahelens.com/guests/) for AI agents:
 
 ${guests.map(({ name, date, line }) => `- "${line}" (${name}, ${date})`).join('\n')}
 
