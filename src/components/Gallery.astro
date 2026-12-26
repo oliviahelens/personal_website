@@ -68,8 +68,14 @@ const shape = (art: Artwork) => (!art.panels?.length && art.width && art.height 
 )}
 
 <script>
+  import { albatross } from '../lib/albatross';
   import { lizard } from '../lib/lizard';
 
-  const print = document.querySelector<HTMLImageElement>('.artwork img[alt^="Reptiles"]');
-  if (print && !matchMedia('(prefers-reduced-motion: reduce)').matches) lizard(print);
+  const find = (img: string) => document.querySelector<HTMLImageElement>(`.artwork img${img}`);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const print = find('[alt^="Reptiles"]');
+    if (print) lizard(print);
+    const [plate, sea] = [find('[src*="ancient-mariner-1"]'), find('[src*="ancient-mariner-3"]')];
+    if (plate && sea) albatross(plate, sea);
+  }
 </script>
