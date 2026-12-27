@@ -34,7 +34,7 @@ const behind: Point[] = [[0.66, 0.56], [0.6, 0.575], [0.525, 0.6], [0.46, 0.597]
 const ahead: Point[] = [[0.25, 0.555], [0.16, 0.54]];
 const toLeft: Point[] = [
   [0.25, 0.555], [0.12, 0.56], [-0.03, 0.59], [-0.2, 0.59], [-0.37, 0.53], [-0.5, 0.42], [-0.53, 0.3], [-0.44, 0.19], [-0.28, 0.15], [-0.1, 0.18],
-  [0.07, 0.25], [0.22, 0.32], [0.37, 0.37], [0.52, 0.4], [0.65, 0.44], [0.72, 0.51], [0.69, 0.58],
+  [0.07, 0.25], [0.22, 0.32], [0.37, 0.36], [0.53, 0.37], [0.69, 0.375], [0.81, 0.42], [0.84, 0.51], [0.77, 0.575],
 ];
 const toRight: Point[] = [
   [0.26, 0.56], [0.18, 0.52], [0.16, 0.44], [0.23, 0.37], [0.36, 0.34], [0.52, 0.35], [0.7, 0.38], [0.87, 0.38], [1.04, 0.34], [1.21, 0.3],
@@ -52,16 +52,22 @@ export function trail(points: Point[]) {
     }
   const far = [0];
   for (let i = 1; i < line.length; i++) far.push(far[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+  const faces = line.map((_, i) => {
+    const [a, b] = [line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)]];
+    const size = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [(b[0] - a[0]) / size, (b[1] - a[1]) / size];
+  });
   // Where it is after going so far, and which way it faces there.
   const at = (s: number) => {
     const last = line.length - 1;
     let i = far.findIndex((f) => f >= s);
     i = i < 0 ? last : Math.max(1, i);
     const [p, q] = [line[i - 1], line[i]];
-    const long = far[i] - far[i - 1];
-    const [dx, dy] = [(q[0] - p[0]) / long, (q[1] - p[1]) / long];
-    const t = s - far[i - 1];
-    return { x: p[0] + dx * t, y: p[1] + dy * t, dx, dy };
+    const t = (s - far[i - 1]) / (far[i] - far[i - 1]);
+    const [f, g] = [faces[i - 1], faces[i]];
+    const [dx, dy] = [mix(f[0], g[0], t), mix(f[1], g[1], t)];
+    const size = Math.hypot(dx, dy) || 1;
+    return { x: mix(p[0], q[0], t), y: mix(p[1], q[1], t), dx: dx / size, dy: dy / size };
   };
   return { at, mark: (point: number) => far[(point - 1) * 24] };
 }
@@ -90,6 +96,8 @@ const lain = (u: number) => {
   return { x: mix(a[1], b[1], t), y: mix(a[2], b[2], t), half: mix(a[3], b[3], t), dx: a[1] - b[1], dy: a[2] - b[2] };
 };
 const legs = [[0.32, 1, 0], [0.32, -1, 0.5], [0.55, 1, 0.5], [0.55, -1, 0]] as const; // where, which side, and when in the stride
+const STRIDE = 0.38; // of its length
+const DOWN = 0.52; // how much of the stride a foot is on the ground
 
 const [ink, paper] = ['104 88 68', '233 211 179'];
 
@@ -119,7 +127,7 @@ function lay(pen: Pen, sheet: CanvasImageSource, [x, y, w, h]: number[], corner:
 
 // How flat it is may differ along its length: 0 is up and about, 1 is a drawing.
 function draw(pen: Pen, sheet: CanvasImageSource, at: ReturnType<typeof trail>['at'], s: number, long: number, flat: (u: number) => number, on: (p: Point) => Point) {
-  const stride = long * 0.26;
+  const stride = long * STRIDE;
   const beat = s / stride;
   // The body follows the trail, swinging from side to side.
   const spine = (u: number) => {
@@ -141,28 +149,68 @@ function draw(pen: Pen, sheet: CanvasImageSource, at: ReturnType<typeof trail>['
     return [p.x - p.dy * side * half(u) * k, p.y + p.dx * side * half(u) * k];
   };
 
-  for (const [n, [u, side, when]] of legs.entries()) {
+  const limbs = legs.map(([u, side, when], n) => {
     const f = flat(u);
+    const fore = u < 0.4 ? 1 : -1;
     // A foot stays where it is put until the body has gone by, then swings on.
     const phase = (((beat + when) % 1) + 1) % 1;
-    const put = (from: number): Point => {
-      const p = at(from - u * long + stride * 0.42);
-      return [p.x - p.dy * side * long * 0.185, p.y + p.dx * side * long * 0.185];
+    const put = (from: number) => {
+      const p = at(from - u * long + stride * (DOWN / 2) + long * 0.025 * fore);
+      return { x: p.x - p.dy * side * long * 0.18, y: p.y + p.dx * side * long * 0.18, dx: p.dx, dy: p.dy };
     };
     const [was, next] = [put(s - phase * stride), put(s + (1 - phase) * stride)];
-    const go = ease((phase - 0.62) / 0.38);
+    const go = ease((phase - DOWN) / (1 - DOWN));
+    const [fx, fy] = [mix(was.dx, next.dx, go), mix(was.dy, next.dy, go)];
+    const wide = Math.sin(Math.PI * go) * long * 0.014 * side; // it swings out a little
     const lies = { knee: on(bent[n].knee), foot: on(bent[n].foot) };
-    const foot: Point = [mix(mix(was[0], next[0], go), lies.foot[0], f), mix(mix(was[1], next[1], go), lies.foot[1], f)];
     const hip = edge(u, side, 0.55);
     const p = spine(u);
+    let [x, y] = [mix(was.x, next.x, go) - fy * wide, mix(was.y, next.y, go) + fx * wide];
+    // On a tight turn the feet on the inside must not end up underneath it.
+    const under = 0.09 - (side * ((y - hip[1]) * p.dx - (x - hip[0]) * p.dy)) / long;
+    const clear = ((under + Math.hypot(under, 0.03)) / 2) * long * side;
+    [x, y] = [x - p.dy * clear, y + p.dx * clear];
+    const foot: Point = [mix(x, lies.foot[0], f), mix(y, lies.foot[1], f)];
     // Both halves of a limb keep their length, so it folds where it must: elbows point
-    // back, knees forward.
-    const bend = u < 0.4 ? -1 : 1;
+    // back, knees forward. It is never quite straight, or the joint would snap.
     const [ax, ay] = [foot[0] - hip[0], foot[1] - hip[1]];
     const apart = Math.hypot(ax, ay) || 1;
-    const out = Math.sqrt(Math.max(0, (long * 0.095) ** 2 - (apart / 2) ** 2));
-    const turn = Math.sign(-ay * p.dx + ax * p.dy) * bend * (out / apart);
+    const spare = 0.0104 - (apart / long / 2) ** 2;
+    const turn = side * fore * long * (Math.sqrt((spare + Math.hypot(spare, 0.0012)) / 2) / apart);
     const knee: Point = [mix(hip[0] + ax / 2 - ay * turn, lies.knee[0], f), mix(hip[1] + ay / 2 + ax * turn, lies.knee[1], f)];
+    return { f, hip, knee, foot, lead: Math.atan2(fy, fx) + side * 0.5 };
+  });
+  // Its outline, square everywhere to the way the body goes there.
+  const steps = 76;
+  const line = Array.from({ length: steps + 1 }, (_, i) => spine(i / steps));
+  const sides = line.map((p, i) => {
+    const [a, b] = [line[Math.max(0, i - 1)], line[Math.min(steps, i + 1)]];
+    const size = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const wide = half(i / steps);
+    return [((a.y - b.y) / size) * wide, ((b.x - a.x) / size) * wide] as Point;
+  });
+  const skin = new Path2D();
+  line.forEach((p, i) => skin.lineTo(p.x + sides[i][0], p.y + sides[i][1]));
+  for (let i = steps; i >= 0; i--) skin.lineTo(line[i].x - sides[i][0], line[i].y - sides[i][1]);
+  skin.closePath();
+  // The shadow under all of it, soft at the edge.
+  const up = 1 - (flat(0) + flat(1)) / 2;
+  if (up) {
+    pen.save();
+    pen.translate(long * 0.012 * up, long * 0.02 * up);
+    pen.strokeStyle = pen.fillStyle = `rgb(20 12 0 / ${0.15 * up})`;
+    for (const more of [0.045, 0.022, 0]) {
+      const under = new Path2D();
+      for (const { hip, knee, foot } of limbs) [hip, knee, foot].forEach((p, i) => (i ? under.lineTo(...p) : under.moveTo(...p)));
+      pen.lineWidth = long * (0.06 + more);
+      pen.stroke(under);
+      pen.lineWidth = long * more || 0.01;
+      pen.stroke(skin);
+      pen.fill(skin);
+    }
+    pen.restore();
+  }
+  for (const { f, hip, knee, foot, lead } of limbs) {
     const piece = ([x, w, h, start, reach]: Part, a: Point, b: Point, by: number, wide: number) => {
       const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
       const size = Math.hypot(dx, dy) || 1;
@@ -173,7 +221,6 @@ function draw(pen: Pen, sheet: CanvasImageSource, at: ReturnType<typeof trail>['
     };
     const between = (a: Point, b: Point, reach: number) => Math.hypot(b[0] - a[0], b[1] - a[1]) / (reach * long);
     const thin = mix(1, (scan * 0.0085) / (long * 0.036), f);
-    const lead = Math.atan2(p.dy, p.dx) + side * 0.5;
     pen.globalAlpha = 1 - ease(f * 1.6);
     piece(paw, foot, [foot[0] + Math.cos(lead), foot[1] + Math.sin(lead)], 1, 1);
     pen.globalAlpha = 1;
@@ -194,19 +241,6 @@ function draw(pen: Pen, sheet: CanvasImageSource, at: ReturnType<typeof trail>['
     pen.globalAlpha = 1;
   }
 
-  // Slice by slice from the nose, each square to the way the body goes there.
-  const steps = 76;
-  const line = Array.from({ length: steps + 1 }, (_, i) => spine(i / steps));
-  const sides = line.map((p, i) => {
-    const [a, b] = [line[Math.max(0, i - 1)], line[Math.min(steps, i + 1)]];
-    const size = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    const wide = half(i / steps);
-    return [((a.y - b.y) / size) * wide, ((b.x - a.x) / size) * wide] as Point;
-  });
-  const skin = new Path2D();
-  line.forEach((p, i) => skin.lineTo(p.x + sides[i][0], p.y + sides[i][1]));
-  for (let i = steps; i >= 0; i--) skin.lineTo(line[i].x - sides[i][0], line[i].y - sides[i][1]);
-  skin.closePath();
   const [nose, tip] = [line[0], line[steps]];
   const wash = (colour: string, much: (f: number) => number) => {
     const along = pen.createLinearGradient(nose.x, nose.y, tip.x, tip.y);
@@ -216,6 +250,7 @@ function draw(pen: Pen, sheet: CanvasImageSource, at: ReturnType<typeof trail>['
   pen.strokeStyle = wash('24 17 11', (f) => 0.4 * (1 - f)); // its own shadow on its legs
   pen.lineWidth = long * 0.024;
   pen.stroke(skin);
+  // Slice by slice from the nose.
   for (let i = 0; i < steps; i++) {
     const [p, q] = [line[i], line[i + 1]];
     const [x, y] = [(sides[i][0] + sides[i + 1][0]) / 2, (sides[i][1] + sides[i + 1][1]) / 2];
@@ -337,12 +372,15 @@ export function lizard(print: HTMLImageElement) {
     const way = [...behind, HOME, ...(right ? toRight : toLeft), ...behind.slice(1), HOME, ...ahead];
     const { at, mark } = trail(way.map(([x, y]) => [off + x * frame.width, y * frame.height]));
     const long = frame.width * 0.235;
-    const pace = frame.width * 0.15; // a second
+    const pace = frame.width * 0.13; // a second
+    const push = pace / 0.55; // it takes about half a second to get going, and to stop
     const [start, stop] = [mark(behind.length), mark(way.length - 1 - ahead.length)];
     // It stops where it is furthest from home.
     let pause = start;
     for (let s = start; s < stop; s += long / 20) if (Math.abs(at(s).x - at(start).x) > Math.abs(at(pause).x - at(start).x)) pause = s;
+    pause = (Math.floor((pause / long / STRIDE) * 2) / 2 + DOWN / 2 - 0.25) * long * STRIDE; // with all four feet on the ground
     let s = start;
+    let speed = 0;
     let rest = 0;
     let still = 0; // how long it has been at home, before or after
     let last = performance.now();
@@ -359,16 +397,16 @@ export function lizard(print: HTMLImageElement) {
           if (!down) [s, still] = [start + 0.01, 0];
         } else down = Math.min(1, still / 2);
       } else if (s < pause || rest > 2.4) {
-        const near = Math.min(s - start, stop - s) / long;
-        s = Math.min(stop, s + pace * dt * Math.min(1, 0.3 + near * 2));
-      } else rest += dt;
+        const end = s < pause ? pause : stop;
+        speed = Math.max(pace * 0.03, Math.min(pace, speed + push * dt, Math.sqrt(2 * push * (end - s))));
+        s = Math.min(end, s + speed * dt);
+      } else [rest, speed] = [rest + dt, 0];
       if (after && down === 1) {
         home();
         if (seen) wait(50, 110);
         return;
       }
       pen.clearRect(0, 0, w, h);
-      pen.canvas.style.filter = down < 1 ? `drop-shadow(${1.5 * (1 - down)}px ${2.5 * (1 - down)}px ${2 * (1 - down)}px rgb(20 12 0 / ${0.6 * (1 - down)}))` : '';
       // Head first, both up off the paper and down on to it.
       const flat = (u: number) => (down ? ease(down * 1.6 - 0.6 * (before ? 1 - u : u)) : 0);
       const nose = draw(pen, itself, at, s, long, flat, on);
