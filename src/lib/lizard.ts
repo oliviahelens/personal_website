@@ -336,7 +336,7 @@ export function lizard(print: HTMLImageElement) {
     host.append(mine);
     const way = [...behind, HOME, ...(right ? toRight : toLeft), ...behind.slice(1), HOME, ...ahead];
     const { at, mark } = trail(way.map(([x, y]) => [off + x * frame.width, y * frame.height]));
-    const long = frame.width * 0.26;
+    const long = frame.width * 0.235;
     const pace = frame.width * 0.15; // a second
     const [start, stop] = [mark(behind.length), mark(way.length - 1 - ahead.length)];
     // It stops where it is furthest from home.
