@@ -2,6 +2,7 @@
 // Books as spines in one bookcase, with a labelled plate per shelf. Each spine is a link to Goodreads; the
 // script below turns a click into pulling the book out to show its cover.
 import type { Shelf } from '../lib/goodreads';
+import { anchorOf, POEMS } from '../data/poems';
 import { QUOTES } from '../data/quotes';
 import { PAGES, PLAYED, SPINE_COLOURS, SPINE_TITLES } from '../data/shelves';
 import Raven from './Raven.astro';
@@ -117,6 +118,7 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
           <li style={style}>
             <a
               class:list={['spine', { banded, played }]}
+              id={POEMS[book.title] && anchorOf(book.title)}
               href={book.link}
               title={quotes ? undefined : book.title}
               aria-label={`${book.title}${book.author ? ` by ${book.author}` : ''}${played ? `. ${played}` : ''}`}
@@ -124,6 +126,8 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
               data-author={book.author}
               data-played={played}
               data-quotes={quotes && JSON.stringify(quotes)}
+              data-poem={POEMS[book.title]?.verses}
+              data-memoriam={POEMS[book.title]?.memoriam}
               data-page={PAGES[book.title]?.[0]}
               data-page-label={PAGES[book.title]?.[1]}
               data-cover={book.cover || undefined}
@@ -145,9 +149,11 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
     <div class="about">
       <h3 id="pulled-title"></h3>
       <p class="by"></p>
+      <p class="memoriam"></p>
       <p class="stars"></p>
       <p class="part"></p>
       <div class="quotes"></div>
+      <div class="poem"></div>
       <p class="page"><a></a></p>
       <p class="goodreads"><a>See it on Goodreads</a></p>
       <form method="dialog"><button>Put it back</button></form>
@@ -196,7 +202,7 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
       // Leave open-in-new-tab clicks alone.
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
-      const { title, author, cover, stars, played, page, pageLabel } = spine.dataset;
+      const { title, author, cover, stars, played, poem, memoriam, page, pageLabel } = spine.dataset;
       const img = part<HTMLImageElement>('img');
       img.hidden = !cover;
       if (cover) img.src = cover;
@@ -207,6 +213,12 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
       part('.quotes').replaceChildren(
         ...quotesOf(spine).map((q) => Object.assign(document.createElement('blockquote'), { textContent: q })),
       );
+      part('.memoriam').textContent = memoriam ?? '';
+      part('.memoriam').hidden = !memoriam;
+      // A couplet to a paragraph.
+      part('.poem').replaceChildren(
+        ...(poem?.split('\n\n') ?? []).map((verse) => Object.assign(document.createElement('p'), { textContent: verse })),
+      );
       const rating = part('.stars');
       rating.textContent = stars ?? '';
       rating.hidden = !stars;
@@ -215,14 +227,19 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
       const visit = part<HTMLAnchorElement>('.page a');
       visit.href = page ?? '';
       visit.textContent = pageLabel ?? '';
+      part('.goodreads').hidden = !!poem;
       part<HTMLAnchorElement>('.goodreads a').href = spine.href;
       const loops = !!title?.startsWith('Gödel, Escher, Bach');
       dialog.classList.toggle('loops', loops);
       if (loops) dialog.append(bookcaseIn(spine));
       if (title?.startsWith('The Nine Billion Names')) tellTheSky();
       dialog.showModal();
+      dialog.scrollTop = 0; // not down at the button
     }),
   );
+
+  // A link straight to a poem opens it.
+  if (location.hash) document.querySelector<HTMLElement>(`.spine[data-poem][id="${CSS.escape(location.hash.slice(1))}"]`)?.click();
 
   // See the planisphere, where the stars take it from here.
   function tellTheSky() {
@@ -590,7 +607,8 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
   .pulled img { width: 9rem; align-self: flex-start; border-radius: 2px; box-shadow: 0 3px 12px rgb(0 0 0 / 0.35); }
   .pulled h3 { margin: 0; font-size: 1.1rem; line-height: 1.3; }
   .pulled p { margin: 0.4rem 0; font-size: 0.88rem; }
-  .pulled .by, .pulled .stars { color: var(--muted); }
+  .pulled .by, .pulled .stars, .pulled .memoriam { color: var(--muted); }
+  .pulled .memoriam { margin-top: -0.2rem; font-style: italic; }
   .pulled :global(blockquote) {
     margin: 0.7rem 0;
     padding: 0;
@@ -601,6 +619,7 @@ const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
     line-height: 1.4;
     white-space: pre-line;
   }
+  .pulled .poem :global(p) { margin: 0.85rem 0; font-size: min(1rem, 4.4vw); line-height: 1.5; white-space: pre-line; }
   .pulled button {
     margin-top: 0.6rem;
     padding: 0.3rem 0.7rem;

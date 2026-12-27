@@ -189,6 +189,7 @@ export const MORE_POETRY: Extra[] = [
   ['She Was a Phantom of Delight', 'William Wordsworth'],
   ['A Life on the Ocean Wave', 'Epes Sargent'],
   ['On His Blindness', 'John Milton'],
+  ['The Body Ballad', 'C. Park'], // whole, in poems.ts
 ];
 
 export const MORE_STORIES: Extra[] = [
@@ -240,6 +241,8 @@ export const SPINE_TITLES: Record<string, string> = {
 // Bindings picked by hand, where the automatic one sits beside its twin.
 export const SPINE_COLOURS: Record<string, string> = {
   'Marjorie Prime': '#93b0b8', // by request; it used to match The Death of Ivan Ilych
+  Daddy: '#457365', // these two as they were before The Body Ballad came to stand by them
+  'The Raven': '#3f4b38',
   'Collected Poems': '#ad4537', // The Odyssey, also pale, stands right above
   'The Doors of Perception': '#e2a653',
   'The Doors of Perception & Heaven and Hell': '#2f4c4f',

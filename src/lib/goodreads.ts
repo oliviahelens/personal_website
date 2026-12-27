@@ -8,6 +8,7 @@
 import data from '../data/books.json';
 // Goodreads IDs of books kept on Goodreads but left off this page.
 import hidden from '../data/hidden-books.json';
+import { anchorOf, POEMS } from '../data/poems';
 import { FILED_UNDER, MORE_PLAYS, MORE_POETRY, MORE_STORIES, NONFICTION, NOVELS, PHILOSOPHY, PLAYS, POETRY, RETITLED, SCIFI, STORIES } from '../data/shelves';
 import { coverFor, spineFor } from './images';
 
@@ -66,7 +67,7 @@ export interface Shelf {
 const extra = ([title, author]: [string, string]): Book => ({
   title,
   author,
-  link: `https://www.goodreads.com/search?q=${encodeURIComponent(`${title.replace('G-d', 'God')} ${author}`)}`,
+  link: POEMS[title] ? `#${anchorOf(title)}` : `https://www.goodreads.com/search?q=${encodeURIComponent(`${title.replace('G-d', 'God')} ${author}`)}`,
   cover: '',
   spine: null,
   rating: 0,
