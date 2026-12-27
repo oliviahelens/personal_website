@@ -1,6 +1,8 @@
 // One of the lizards in Escher's Reptiles, out for a walk. It gets up off the
 // drawing, climbs out of the frame, crosses the picture next door, stops there for a
 // snort as the one on the dodecahedron does, and goes home to lie flat in its place.
+import { load } from './overlay';
+
 export type Point = [x: number, y: number];
 
 // The place is the pale lizard whole in the middle of the paper, measured on a scan
@@ -65,7 +67,10 @@ export function trail(points: Point[]) {
 }
 
 // Half its width, from the nose to the tip of the tail.
-const girth: Point[] = [[0, 0.016], [0.03, 0.026], [0.09, 0.044], [0.13, 0.043], [0.18, 0.034], [0.26, 0.05], [0.36, 0.06], [0.46, 0.05], [0.53, 0.036], [0.66, 0.022], [0.85, 0.01], [1, 0.002]];
+const girth: Point[] = [
+  [0, 0.018], [0.012, 0.031], [0.028, 0.038], [0.055, 0.034], [0.1, 0.044], [0.135, 0.063], [0.165, 0.066], [0.205, 0.071], [0.245, 0.062], [0.28, 0.062],
+  [0.34, 0.083], [0.43, 0.095], [0.5, 0.09], [0.57, 0.074], [0.64, 0.056], [0.74, 0.04], [0.86, 0.025], [0.96, 0.012], [1, 0.003],
+];
 const thick = (u: number) => {
   const i = Math.max(1, girth.findIndex(([v]) => v >= u));
   const [[a, p], [b, q]] = [girth[i - 1], girth[i]];
@@ -84,14 +89,36 @@ const lain = (u: number) => {
   const t = (u - a[0]) / (b[0] - a[0]);
   return { x: mix(a[1], b[1], t), y: mix(a[2], b[2], t), half: mix(a[3], b[3], t), dx: a[1] - b[1], dy: a[2] - b[2] };
 };
-const legs = [[0.22, 1, 0], [0.22, -1, 0.5], [0.48, 1, 0.5], [0.48, -1, 0]] as const; // where, which side, and when in the stride
+const legs = [[0.32, 1, 0], [0.32, -1, 0.5], [0.55, 1, 0.5], [0.55, -1, 0]] as const; // where, which side, and when in the stride
 
-const tones = [[51, 41, 31], [141, 122, 98], [220, 199, 160]];
-const [ink, paper] = [[104, 88, 68], [233, 211, 179]];
-const tone = (a: number[], b: number[], t: number) => `rgb(${a.map((v, i) => Math.round(mix(v, b[i], t))).join(' ')})`;
+const [ink, paper] = ['104 88 68', '233 211 179'];
+
+// The sheet it is made from: its back unrolled, an upper and a lower limb, and a foot,
+// at so many dots to its length. There is a row for each way the light may come from,
+// ahead of it and then round by quarters, so that the light stays put when it turns.
+const DOTS = 352;
+const ROW = 64;
+type Part = readonly [x: number, w: number, h: number, start: number, reach: number];
+const upper: Part = [356, 70, 42, 0.05, 0.09];
+const lower: Part = [430, 66, 36, 0.05, 0.085];
+const paw: Part = [500, 56, 56, 0.036, 0];
+const LIGHT: Point = [-0.6, -0.8];
+type Pen = CanvasRenderingContext2D;
+// Lays a piece of the sheet down with its corner and its two sides where they are given.
+function lay(pen: Pen, sheet: CanvasImageSource, [x, y, w, h]: number[], corner: Point, along: Point, across: Point) {
+  const towards = (v: Point) => (v[0] * LIGHT[0] + v[1] * LIGHT[1]) / (Math.hypot(...v) || 1);
+  const from = (Math.atan2(towards(across), -towards(along)) / (Math.PI / 2) + 4) % 4;
+  const solid = pen.globalAlpha;
+  pen.save();
+  pen.transform(along[0] / w, along[1] / w, across[0] / h, across[1] / h, ...corner);
+  pen.drawImage(sheet, x, y + Math.floor(from) * ROW, w, h, 0, 0, w, h);
+  pen.globalAlpha = solid * (from % 1);
+  pen.drawImage(sheet, x, y + (Math.ceil(from) % 4) * ROW, w, h, 0, 0, w, h);
+  pen.restore();
+}
 
 // How flat it is may differ along its length: 0 is up and about, 1 is a drawing.
-function draw(pen: CanvasRenderingContext2D, at: ReturnType<typeof trail>['at'], s: number, long: number, flat: (u: number) => number, on: (p: Point) => Point) {
+function draw(pen: Pen, sheet: CanvasImageSource, at: ReturnType<typeof trail>['at'], s: number, long: number, flat: (u: number) => number, on: (p: Point) => Point) {
   const stride = long * 0.26;
   const beat = s / stride;
   // The body follows the trail, swinging from side to side.
@@ -113,108 +140,101 @@ function draw(pen: CanvasRenderingContext2D, at: ReturnType<typeof trail>['at'],
     const p = spine(u);
     return [p.x - p.dy * side * half(u) * k, p.y + p.dx * side * half(u) * k];
   };
-  // Each part takes the colours of the paper as it goes down.
-  const [nose, tip] = [spine(0), spine(1)];
-  const wash = (from: number[], to: number[]) => {
-    const along = pen.createLinearGradient(nose.x, nose.y, tip.x, tip.y);
-    for (let u = 0; u <= 1; u += 0.125) along.addColorStop(u, tone(from, to, flat(u)));
-    return along;
-  };
 
   for (const [n, [u, side, when]] of legs.entries()) {
     const f = flat(u);
-    const [dark, mid] = [tone(tones[0], ink, f), tone(tones[1], paper, f)];
     // A foot stays where it is put until the body has gone by, then swings on.
     const phase = (((beat + when) % 1) + 1) % 1;
     const put = (from: number): Point => {
       const p = at(from - u * long + stride * 0.42);
-      return [p.x - p.dy * side * long * 0.135, p.y + p.dx * side * long * 0.135];
+      return [p.x - p.dy * side * long * 0.185, p.y + p.dx * side * long * 0.185];
     };
     const [was, next] = [put(s - phase * stride), put(s + (1 - phase) * stride)];
-    const t = phase < 0.62 ? 0 : (phase - 0.62) / 0.38;
-    const go = t * t * (3 - 2 * t);
+    const go = ease((phase - 0.62) / 0.38);
     const lies = { knee: on(bent[n].knee), foot: on(bent[n].foot) };
     const foot: Point = [mix(mix(was[0], next[0], go), lies.foot[0], f), mix(mix(was[1], next[1], go), lies.foot[1], f)];
-    const hip = edge(u, side, 0.5);
+    const hip = edge(u, side, 0.55);
     const p = spine(u);
-    const bend = u < 0.3 ? -1 : 1; // elbows point back, knees forward
-    const knee: Point = [
-      mix((hip[0] + foot[0]) / 2 + p.dx * bend * long * 0.035 - p.dy * side * long * 0.022, lies.knee[0], f),
-      mix((hip[1] + foot[1]) / 2 + p.dy * bend * long * 0.035 + p.dx * side * long * 0.022, lies.knee[1], f),
-    ];
-    const limb = (colour: string, more: number) => {
-      pen.strokeStyle = colour;
-      for (const [a, b, w] of [[hip, knee, 0.044], [knee, foot, 0.03]] as const) {
-        pen.lineWidth = mix(long * w, scan * 0.017, f) + more;
-        pen.beginPath();
-        pen.moveTo(...a);
-        pen.lineTo(...b);
-        pen.stroke();
-      }
-      if (f > 0.8) return;
-      const lead = Math.atan2(p.dy, p.dx) + side * 0.5;
-      pen.lineWidth = long * 0.011 + more * 0.7;
-      for (const spread of [-0.75, -0.25, 0.25, 0.75]) {
-        pen.beginPath();
-        pen.moveTo(...foot);
-        pen.lineTo(foot[0] + Math.cos(lead + spread) * long * 0.045, foot[1] + Math.sin(lead + spread) * long * 0.045);
-        pen.stroke();
-      }
+    // Both halves of a limb keep their length, so it folds where it must: elbows point
+    // back, knees forward.
+    const bend = u < 0.4 ? -1 : 1;
+    const [ax, ay] = [foot[0] - hip[0], foot[1] - hip[1]];
+    const apart = Math.hypot(ax, ay) || 1;
+    const out = Math.sqrt(Math.max(0, (long * 0.095) ** 2 - (apart / 2) ** 2));
+    const turn = Math.sign(-ay * p.dx + ax * p.dy) * bend * (out / apart);
+    const knee: Point = [mix(hip[0] + ax / 2 - ay * turn, lies.knee[0], f), mix(hip[1] + ay / 2 + ax * turn, lies.knee[1], f)];
+    const piece = ([x, w, h, start, reach]: Part, a: Point, b: Point, by: number, wide: number) => {
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+      const size = Math.hypot(dx, dy) || 1;
+      const [ex, ey] = [dx / size, dy / size];
+      const [l, t] = [by * start * long, (wide * long * h) / DOTS];
+      const w2 = (by * w * long) / DOTS;
+      lay(pen, sheet, [x, 0, w, h], [a[0] - ex * l + (ey * t) / 2, a[1] - ey * l - (ex * t) / 2], [ex * w2, ey * w2], [-ey * t, ex * t]);
     };
-    limb(dark, long * mix(0.012, 0.005, f));
-    limb(mid, 0);
+    const between = (a: Point, b: Point, reach: number) => Math.hypot(b[0] - a[0], b[1] - a[1]) / (reach * long);
+    const thin = mix(1, (scan * 0.0085) / (long * 0.036), f);
+    const lead = Math.atan2(p.dy, p.dx) + side * 0.5;
+    pen.globalAlpha = 1 - ease(f * 1.6);
+    piece(paw, foot, [foot[0] + Math.cos(lead), foot[1] + Math.sin(lead)], 1, 1);
+    pen.globalAlpha = 1;
+    piece(lower, knee, foot, between(knee, foot, lower[4]), thin);
+    piece(upper, hip, knee, between(hip, knee, upper[4]), thin);
+    if (!f) continue;
+    // Going down, it turns back into a drawing.
+    pen.globalAlpha = f;
+    for (const [colour, more] of [[ink, 0.005], [paper, 0]] as const) {
+      pen.strokeStyle = `rgb(${colour})`;
+      pen.lineWidth = scan * 0.017 + long * more;
+      pen.beginPath();
+      pen.moveTo(...hip);
+      pen.lineTo(...knee);
+      pen.lineTo(...foot);
+      pen.stroke();
+    }
+    pen.globalAlpha = 1;
   }
 
+  // Slice by slice from the nose, each square to the way the body goes there.
+  const steps = 76;
+  const line = Array.from({ length: steps + 1 }, (_, i) => spine(i / steps));
+  const sides = line.map((p, i) => {
+    const [a, b] = [line[Math.max(0, i - 1)], line[Math.min(steps, i + 1)]];
+    const size = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const wide = half(i / steps);
+    return [((a.y - b.y) / size) * wide, ((b.x - a.x) / size) * wide] as Point;
+  });
   const skin = new Path2D();
-  const steps = 44;
-  for (let i = 0; i <= steps; i++) skin.lineTo(...edge(i / steps, 1));
-  for (let i = steps; i >= 0; i--) skin.lineTo(...edge(i / steps, -1));
+  line.forEach((p, i) => skin.lineTo(p.x + sides[i][0], p.y + sides[i][1]));
+  for (let i = steps; i >= 0; i--) skin.lineTo(line[i].x - sides[i][0], line[i].y - sides[i][1]);
   skin.closePath();
-  pen.fillStyle = wash(tones[1], paper);
-  pen.strokeStyle = wash(tones[0], ink);
-  pen.lineWidth = long * mix(0.012, 0.005, flat(0.4));
+  const [nose, tip] = [line[0], line[steps]];
+  const wash = (colour: string, much: (f: number) => number) => {
+    const along = pen.createLinearGradient(nose.x, nose.y, tip.x, tip.y);
+    for (let u = 0; u <= 1; u += 0.125) along.addColorStop(u, `rgb(${colour} / ${much(flat(u))})`);
+    return along;
+  };
+  pen.strokeStyle = wash('24 17 11', (f) => 0.4 * (1 - f)); // its own shadow on its legs
+  pen.lineWidth = long * 0.024;
   pen.stroke(skin);
-  pen.fill(skin);
-  const [dark, , light] = tones.map((t) => tone(t, t, 0));
-  // Rows of plates down its back, lit from one side.
-  for (let u = 0.17; u < 0.93; u += 0.03) {
-    pen.globalAlpha = 1 - flat(u);
-    if (!pen.globalAlpha) continue;
-    pen.lineWidth = long * 0.007;
-    pen.strokeStyle = dark;
-    pen.beginPath();
-    pen.moveTo(...edge(u, 1, 0.86));
-    pen.quadraticCurveTo(...edge(u + 0.014, 0, 0), ...edge(u, -1, 0.86));
-    pen.stroke();
-    if (u > 0.8) continue;
-    pen.fillStyle = light;
-    for (const k of [-0.55, 0, 0.55]) {
-      const [x, y] = edge(u + 0.016, 1, k);
-      pen.beginPath();
-      pen.arc(x, y, half(u) * 0.17, 0, 7);
-      pen.fill();
-    }
+  for (let i = 0; i < steps; i++) {
+    const [p, q] = [line[i], line[i + 1]];
+    const [x, y] = [(sides[i][0] + sides[i + 1][0]) / 2, (sides[i][1] + sides[i + 1][1]) / 2];
+    const more = i < steps - 1 ? 1.5 : 1; // under the next, to leave no crack
+    lay(pen, sheet, [(i / steps) * DOTS, 0, (DOTS / steps) * more, ROW], [p.x - x, p.y - y], [(q.x - p.x) * more, (q.y - p.y) * more], [2 * x, 2 * y]);
   }
-  pen.globalAlpha = 1;
-  for (const side of [1, -1]) {
-    pen.fillStyle = light;
-    pen.beginPath();
-    pen.arc(...edge(0.085, side, 0.62), long * 0.0125, 0, 7);
-    pen.fill();
-    pen.fillStyle = dark;
-    pen.beginPath();
-    pen.arc(...edge(0.083, side, 0.66), long * 0.007, 0, 7);
-    pen.fill();
-    pen.beginPath();
-    pen.arc(...edge(0.012, side, 0.45), long * 0.004, 0, 7);
-    pen.fill();
+  if (flat(0) || flat(1)) {
+    pen.fillStyle = wash(paper, (f) => f);
+    pen.fill(skin);
+    pen.strokeStyle = wash(ink, (f) => f);
+    pen.lineWidth = long * 0.005;
+    pen.stroke(skin);
   }
   const neck = spine(0.05);
   return { x: nose.x, y: nose.y, way: Math.atan2(nose.y - neck.y, nose.x - neck.x) };
 }
 
 // Two jets of steam from the nose.
-function snort(pen: CanvasRenderingContext2D, nose: { x: number; y: number; way: number }, t: number, long: number) {
+function snort(pen: Pen, nose: { x: number; y: number; way: number }, t: number, long: number) {
   for (let i = 0; i < 14; i++) {
     const own = t * 1.5 - (i % 7) * 0.07;
     if (own <= 0 || own >= 1) continue;
@@ -233,14 +253,16 @@ export function lizard(print: HTMLImageElement) {
   let waiting = 0;
   const wait = (least: number, most: number) => {
     clearTimeout(waiting);
-    waiting = window.setTimeout(walk, (least + Math.random() * (most - least)) * 1000);
+    waiting = window.setTimeout(() => walk().catch(() => {}), (least + Math.random() * (most - least)) * 1000);
   };
   const home = () => {
     canvas?.remove();
     canvas = null;
   };
-  function walk() {
+  async function walk() {
     if (canvas || !seen || document.hidden || !print.complete) return;
+    const itself = await load('/lizard.webp');
+    if (canvas || !seen) return;
     const frame = print.getBoundingClientRect();
     // The picture beside it, whichever side that is on today.
     const beside = [...document.querySelectorAll<HTMLImageElement>('.artwork img')]
@@ -268,13 +290,14 @@ export function lizard(print: HTMLImageElement) {
       position: 'absolute', zIndex: '3', pointerEvents: 'none', width: `${w}px`, height: `${h}px`,
       left: `${frame.left - from.left - off + (slides ? row.scrollLeft : 0)}px`, top: `${frame.top - from.top}px`,
     });
-    const sheet = () => {
+    const layer = () => {
       const c = document.createElement('canvas');
       [c.width, c.height] = [Math.round(w * k), Math.round(h * k)];
       Object.assign(c.style, { position: 'absolute', inset: '0', width: '100%', height: '100%' });
       mine.append(c);
       const pen = c.getContext('2d')!;
       pen.lineCap = pen.lineJoin = 'round';
+      pen.imageSmoothingQuality = 'high';
       pen.setTransform(k, 0, 0, k, 0, 0);
       return pen;
     };
@@ -285,12 +308,12 @@ export function lizard(print: HTMLImageElement) {
 
     // What it leaves behind: blank paper, with the pattern still ruled on it. Where
     // it is lying down there is nothing to hide, and the print shows through.
-    const gap = sheet();
+    const gap = layer();
     const blank = (gone: CanvasGradient | null) => {
       gap.clearRect(0, 0, w, h);
-      gap.fillStyle = `rgb(${paper.join(' ')})`;
+      gap.fillStyle = `rgb(${paper})`;
       gap.fill(shape);
-      gap.strokeStyle = `rgb(${ink.join(' ')})`;
+      gap.strokeStyle = `rgb(${ink})`;
       gap.lineWidth = 2 * fine;
       gap.stroke(shape);
       gap.lineWidth = 1.5 * fine;
@@ -309,7 +332,7 @@ export function lizard(print: HTMLImageElement) {
       from.globalCompositeOperation = 'source-over';
     };
 
-    const pen = sheet();
+    const pen = layer();
     host.append(mine);
     const way = [...behind, HOME, ...(right ? toRight : toLeft), ...behind.slice(1), HOME, ...ahead];
     const { at, mark } = trail(way.map(([x, y]) => [off + x * frame.width, y * frame.height]));
@@ -345,10 +368,10 @@ export function lizard(print: HTMLImageElement) {
         return;
       }
       pen.clearRect(0, 0, w, h);
-      pen.canvas.style.filter = down < 1 ? `drop-shadow(0 ${2 * (1 - down)}px ${2 * (1 - down)}px rgb(20 12 0 / ${0.55 * (1 - down)}))` : '';
+      pen.canvas.style.filter = down < 1 ? `drop-shadow(${1.5 * (1 - down)}px ${2.5 * (1 - down)}px ${2 * (1 - down)}px rgb(20 12 0 / ${0.6 * (1 - down)}))` : '';
       // Head first, both up off the paper and down on to it.
       const flat = (u: number) => (down ? ease(down * 1.6 - 0.6 * (before ? 1 - u : u)) : 0);
-      const nose = draw(pen, at, s, long, flat, on);
+      const nose = draw(pen, itself, at, s, long, flat, on);
       if (down) {
         const [a, b] = [back[0][1], back[back.length - 1][1]];
         const gone = pen.createLinearGradient(...on([a, 0]), ...on([b, 0]));
