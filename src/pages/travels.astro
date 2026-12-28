@@ -40,9 +40,9 @@ const statePaths = (feature(usa as any, (usa as any).objects.states) as any).fea
 }));
 
 // ---- the grain of visited places --------------------------------------------
-// All of them are cut from one sheet, where the ink is solid at the poles and breaks
-// up into specks towards the equator, with the land showing through. How near that
-// is, going down the middle of each map, 0 to 1:
+// All of them are cut from one sheet, where the ink is thick at the poles and thins
+// out softly towards the equator, with the land showing through. How near that is,
+// going down the middle of each map, 0 to 1:
 const STEPS = 60;
 const warmth = (lat: number, cold: number, warm: number) => Math.max(0, Math.min(1, (cold - Math.abs(lat)) / (cold - warm)));
 const down = (h: number, latitude: (y: number) => number | undefined, cold: number, warm: number) => {
@@ -56,7 +56,7 @@ const worldWarmth = down(H, (y) => projection.invert!([W / 2, y])?.[1], 72, 8);
 const albers = geoAlbersUsa().scale(1300).translate([487.5, 305]); // as us-atlas was drawn
 const usWarmth = down(610, (y) => albers.invert!([487.5, y])?.[1], 48.5, 27);
 // The same as a plain gradient, for when there are no scripts to spray it.
-const stops = (warm: number[]) => warm.filter((_, i) => i % 3 === 0).map((w, i) => ({ at: (i * 3) / STEPS, thick: (1 - 0.6 * w * w).toFixed(2) }));
+const stops = (warm: number[]) => warm.filter((_, i) => i % 3 === 0).map((w, i) => ({ at: (i * 3) / STEPS, thick: (0.96 - 0.6 * w).toFixed(2) }));
 
 const countryNames = countries.map((c) => c.name).sort((a, b) => a.localeCompare(b));
 const stateNames = [...states].sort((a, b) => a.localeCompare(b));
@@ -213,20 +213,20 @@ const stateNames = [...states].sort((a, b) => a.localeCompare(b));
       const [ink, land] = [of('--fg'), of('--rule')];
       const warmth = map.dataset.warmth!.split(' ').map(Number);
       const { width, height } = map.viewBox.baseVal;
-      const wide = map.getBoundingClientRect().width * 1.4; // specks a little under a pixel, big enough to see
+      const wide = map.getBoundingClientRect().width * 1.8; // fine specks, but big enough to see
       const bend = map.matches('.us') ? 0.34 : 0;
       const where = (x: number, y: number) => {
         const drift = 0.022 * Math.sin(x * 9 + y * 5) + 0.014 * Math.sin(x * 21 - y * 8 + 2);
         const at = Math.max(0, Math.min(0.9999, y - bend * (x - 0.5) ** 2 + drift)) * (warmth.length - 1);
         const i = Math.floor(at);
-        return 0.16 + 0.4 * (warmth[i] + (warmth[i + 1] - warmth[i]) * (at - i)); // from all ink to rather less than half
+        return 0.04 + 0.6 * (warmth[i] + (warmth[i + 1] - warmth[i]) * (at - i)); // from nearly all ink to rather less than half
       };
       // If the theme has changed again meanwhile, this one is too late.
       const put = (image: SVGImageElement, url: string) => {
         URL.revokeObjectURL(mine === latest ? (image.getAttribute('href') ?? '') : url);
         if (mine === latest) image.setAttribute('href', url);
       };
-      put(map.querySelector('.sheet')!, await spray(wide, (wide * height) / width, [ink, ink, land, land], where, 0.36, 6));
+      put(map.querySelector('.sheet')!, await spray(wide, (wide * height) / width, [ink, land], where, 0.34, 5));
       const tile = (wide * 240) / width;
       put(map.querySelector('.tooth')!, await spray(tile, tile, [land, of('--bg')], () => 0.12, 0.3, 5));
     });
