@@ -70,11 +70,12 @@ import Base from '../layouts/Base.astro';
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.6rem 1.2rem;
+    row-gap: 0.6rem;
     min-height: 2.4rem;
     margin: 1.5rem 0 1.3rem;
   }
-  .says { margin: 0; font-size: 1.15rem; line-height: 1.4; }
+  .says { margin: 0 1.2rem 0 0; font-size: 1.15rem; line-height: 1.4; }
+  .says.mute { margin: 0; }
   .next { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   .next :global(button), .plays button {
     padding: 0.32rem 0.8rem;
@@ -156,7 +157,7 @@ import Base from '../layouts/Base.astro';
   @media (max-width: 40rem) {
     .choice { width: 100%; }
     .choice button { flex: 1; padding-inline: 0.2rem; }
-    .host { min-height: 5.6rem; align-content: flex-start; }
+    .host { min-height: 4.6rem; align-content: flex-start; }
     .stage { --gap: 1.5rem; }
     .stage[data-doors='10'] { --gap: 1.1rem 1rem; }
     .stage[data-doors='100'] { --across: 10; --gap: 0.5rem 0.4rem; }
@@ -235,11 +236,13 @@ import Base from '../layouts/Base.astro';
     door(i).setAttribute('aria-label', `Door ${i + 1}${isOpen(i) ? (i === car ? ', open: the car' : ', open: a goat') : i === pick ? ', yours' : ''}`);
   }
 
-  function say(words: string, ways: [string, () => void][] = []) {
+  function say(words: string, ways: [label: string, go: () => void, full?: string][] = []) {
     const held = next.contains(document.activeElement);
     says.textContent = words;
-    next.replaceChildren(...ways.map(([label, go]) => {
+    says.classList.remove('mute');
+    next.replaceChildren(...ways.map(([label, go, full]) => {
       const button = Object.assign(document.createElement('button'), { type: 'button', textContent: label });
+      if (full) button.ariaLabel = full;
       button.addEventListener('click', go);
       return button;
     }));
@@ -262,11 +265,13 @@ import Base from '../layouts/Base.astro';
   }
 
   const rest = () => doors - 2;
-  const all = () => (rest() === 1 ? 'one' : String(rest()));
-  const choose = (words: string) => {
+  const choose = (words = '') => {
     now = 'choose';
     tries = 0;
-    say(words, [[`Keep door ${pick + 1}`, () => settle(false)], [`Switch to door ${other + 1}`, () => settle(true)]]);
+    say(words, [['Stay', () => settle(false), `Stay with door ${pick + 1}`], ['Switch', () => settle(true), `Switch to door ${other + 1}`]]);
+    // The buttons ask it for anyone who can see them.
+    says.append(Object.assign(document.createElement('span'), { className: 'unseen', textContent: 'Stay or switch?' }));
+    says.classList.toggle('mute', !words);
   };
 
   async function picked(i: number) {
@@ -275,16 +280,13 @@ import Base from '../layouts/Base.astro';
     name(i);
     if (by === 'you') {
       now = 'yours';
-      const hope = rest() === 1 ? 'Now open one of the others, and hope to miss the car.' : `Now open ${rest()} of the others, and hope to miss the car.`;
-      say(hope, rest() === 1 ? [] : [[`Open ${rest()} at once`, () => blind()]]);
+      say(rest() === 1 ? 'Open another.' : `Open ${rest()} others.`, rest() === 1 ? [] : [['All at once', () => blind()]]);
       return;
     }
     now = 'opening';
     other = left(by, doors, car, pick);
-    say(`Monty opens ${rest() === 1 ? 'another door' : `${rest()} of the others`}…`);
-    if (!(await swing())) return;
-    const shut = [...Array(doors).keys()].find((d) => d !== pick && d !== other)!;
-    choose(rest() === 1 ? `Monty opens door ${shut + 1}, on a goat.` : `Monty opens ${rest()} doors, on ${rest()} goats.`);
+    say('');
+    if (await swing()) choose();
   }
 
   // Everything but your door and the other one, in no particular order.
@@ -304,29 +306,29 @@ import Base from '../layouts/Base.astro';
   // Opening them yourself: one at a time, or the rest of them together.
   function opened(i: number) {
     open(i);
-    if (i === car) return spoiled(`Door ${i + 1} had the car, so this game doesn’t count.`);
+    if (i === car) return spoiled();
     const shut = [...Array(doors).keys()].filter((d) => d !== pick && !isOpen(d));
-    if (shut.length > 1) return say(`${shut.length - 1} more to open.`, [[`Open ${shut.length - 1} at once`, () => blind()]]);
+    if (shut.length > 1) return say(`Open ${shut.length - 1} more.`, [['All at once', () => blind()]]);
     other = shut[0];
     choose(missed());
   }
   const missed = () => {
     tries++;
-    return tries > 1 ? `It took ${tries} tries to miss the car.` : `You missed the car${doors === 100 ? ', against the odds' : ''}.`;
+    return tries > 1 ? `${tries} tries.` : '';
   };
-  function spoiled(words: string) {
+  function spoiled() {
     now = 'over';
     tries++;
     count(null);
-    say(words, [['Play again', deal], ['Keep trying until I miss it', () => again()]]);
+    say('You found the car too soon.', [['Play again', deal], ['Try until I miss it', () => again()]]);
   }
   async function blind() {
     now = 'opening';
     const shut = [...Array(doors).keys()].filter((d) => d !== pick && !isOpen(d));
     other = shut[Math.floor(Math.random() * shut.length)];
-    say('Opening them…');
+    say('');
     if (!(await swing())) return;
-    if (car !== pick && car !== other) spoiled(`The car was behind door ${car + 1}, so this game doesn’t count.`);
+    if (car !== pick && car !== other) spoiled();
     else choose(missed());
   }
   async function again() {
@@ -342,11 +344,11 @@ import Base from '../layouts/Base.astro';
       if (car === pick || car === other) break;
       tries++;
       count(null);
-      say(`Try ${tries}: the car turned up again.`);
+      say(`Try ${tries}`);
       await wait(Math.max(18, 160 - tries * 6));
       if (run !== round) return;
     }
-    say(`Try ${tries + 1}…`);
+    say(`Try ${tries + 1}`);
     if (await swing()) choose(missed());
   }
 
@@ -360,7 +362,7 @@ import Base from '../layouts/Base.astro';
       door(other).classList.add('yours');
     }
     count(other === car);
-    say(`You ${swap ? 'switched' : 'kept your door'}, and won ${won ? 'the car' : 'a goat'}.`, [['Play again', deal]]);
+    say(`You won ${won ? 'the car' : 'a goat'}.`, [['Play again', deal]]);
   }
 
   stage.addEventListener('click', (e) => {
