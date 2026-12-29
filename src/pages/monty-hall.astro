@@ -6,7 +6,6 @@ import Base from '../layouts/Base.astro';
   description="The Monty Hall problem, to play by hand or a million times over, with three doors or a hundred, opened by a host who knows where the car is or by you, who don't."
 >
   <h1>Monty Hall</h1>
-  <p>Behind one door is a car. Behind each of the others is a goat.</p>
 
   <div class="show">
     <div class="ways">
@@ -46,15 +45,11 @@ import Base from '../layouts/Base.astro';
     </div>
   </div>
 
-  <p class="credit">
-    Steve Selvin set <a href="https://en.wikipedia.org/wiki/Monty_Hall_problem">the puzzle</a> in 1975, and Marilyn vos Savant made it famous in 1990. Paul Erdős didn’t believe
-    the answer until he was shown a simulation. The goats are from Thomas Bewick’s <cite>General History of
-    Quadrupeds</cite> (1790), and the car is the Victoria de Luxe of 1900.
-  </p>
+  <p class="credit">After a puzzle by Steve Selvin. Goats by Thomas Bewick. Car from Gardner D. Hiscox’s “Horseless Vehicles”.</p>
 </Base>
 
 <style>
-  .show { margin: 1.5rem 0 2.6rem; }
+  .show { margin: 1.75rem 0 2.6rem; }
   .ways { display: flex; flex-wrap: wrap; gap: 0.7rem 1rem; }
   .choice { display: flex; border: 1px solid var(--rule); border-radius: 2px; }
   .choice button {
@@ -156,7 +151,7 @@ import Base from '../layouts/Base.astro';
   .panels :global(.here circle) { fill: var(--accent); stroke: var(--bg); stroke-width: 2; }
   .panels :global(.here circle.switch) { fill: var(--poppy); }
   .count { min-height: 3.1em; margin: 0.5rem 0 0; color: var(--muted); font-size: 0.85rem; line-height: 1.5; font-variant-numeric: lining-nums; }
-  .credit { margin-top: 1.6rem; color: var(--muted); font-size: 0.9rem; }
+  .credit { margin-top: 1.6rem; font-style: italic; }
 
   @media (max-width: 40rem) {
     .choice { width: 100%; }
