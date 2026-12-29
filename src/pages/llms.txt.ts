@@ -26,6 +26,7 @@ These are drawn rather than written, so a reader of text sees very little of the
 - [Starlings](https://oliviahelens.com/starlings/)
 - [Monarchs](https://oliviahelens.com/monarchs/)
 - [Book of Sand](https://oliviahelens.com/book-of-sand/)
+- [Monty Hall](https://oliviahelens.com/monty-hall/)
 
 A few things are hidden around the site. This file does not say where.
 

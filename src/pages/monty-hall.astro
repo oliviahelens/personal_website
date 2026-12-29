@@ -1,0 +1,489 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base
+  title="Monty Hall — Olivia H. Scharfman"
+  description="The Monty Hall problem, to play by hand or a million times over, with three doors or a hundred, opened by a host who knows where the car is or by you, who don't."
+>
+  <h1>Monty Hall</h1>
+
+  <div class="show">
+    <div class="ways">
+      <div class="choice" role="group" aria-label="How many doors">
+        {[3, 10, 100].map((n) => <button type="button" data-doors={n} aria-pressed={n === 3 ? 'true' : 'false'}>{n} doors</button>)}
+      </div>
+      <div class="choice" role="group" aria-label="Who opens them">
+        <button type="button" data-by="monty" aria-pressed="true">Monty opens them</button>
+        <button type="button" data-by="you" aria-pressed="false">You open them</button>
+      </div>
+    </div>
+    <div class="host">
+      <p class="says" aria-live="polite">Pick a door.</p>
+      <div class="next"></div>
+    </div>
+    <div class="stage"></div>
+  </div>
+
+  <div class="runs">
+    <div class="plays">
+      <button type="button" data-play="100">Play 100 games</button>
+      <button type="button" data-play="1000000">Play a million</button>
+      <button type="button" data-play="0" hidden>Start over</button>
+    </div>
+    <div class="panels" hidden>
+      {(['monty', 'you'] as const).map((by) => (
+        <section data-panel={by}>
+          <h2></h2>
+          <dl>
+            <div class="switch"><dt>Switching wins</dt><dd>–</dd></div>
+            <div class="stay"><dt>Staying wins</dt><dd>–</dd></div>
+          </dl>
+          <svg viewBox="0 0 340 190" role="img"><g class="grid"></g><path class="stay" /><path class="switch" /><g class="here"></g></svg>
+          <p class="count"></p>
+        </section>
+      ))}
+    </div>
+  </div>
+
+  <p class="credit">After a puzzle by Steve Selvin. Goats by Thomas Bewick. Car from Gardner D. Hiscox’s “Horseless Vehicles”.</p>
+</Base>
+
+<style>
+  .show { margin: 1.75rem 0 2.6rem; }
+  .ways { display: flex; flex-wrap: wrap; gap: 0.7rem 1rem; }
+  .choice { display: flex; border: 1px solid var(--rule); border-radius: 2px; }
+  .choice button {
+    padding: 0.35rem 0.9rem;
+    border: 0;
+    border-right: 1px solid var(--rule);
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .choice button:last-child { border-right: 0; }
+  .choice button:hover { color: var(--fg); }
+  .choice button[aria-pressed='true'] { background: var(--rule); color: var(--fg); }
+
+  .host {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 1.2rem;
+    min-height: 2.4rem;
+    margin: 1.5rem 0 1.3rem;
+  }
+  .says { margin: 0; font-size: 1.15rem; line-height: 1.4; }
+  .next { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .next :global(button), .plays button {
+    padding: 0.32rem 0.8rem;
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .next :global(button) { border-color: var(--muted); color: var(--fg); }
+  .next :global(button:hover), .plays button:hover { border-color: var(--fg); color: var(--fg); }
+
+  /* The doors. They are painted the same by day and by night. */
+  .stage { --across: 3; --gap: 2.6rem; --arch: 29.4%; display: grid; grid-template-columns: repeat(var(--across), 1fr); gap: var(--gap); padding: 0 0.4rem; }
+  .stage[data-doors='10'] { --across: 5; --gap: 1.5rem 1.7rem; }
+  .stage[data-doors='100'] { --across: 20; --gap: 0.5rem 0.4rem; }
+  .stage :global(.door) {
+    position: relative;
+    aspect-ratio: 10 / 17;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    perspective: 110rem;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .stage :global(.door[aria-disabled]) { cursor: default; }
+  .stage :global(:is(.room, .leaf, .frame)) { position: absolute; inset: 0; border-radius: 50% 50% 0 0 / var(--arch) var(--arch) 0 0; }
+  .stage :global(.frame) { inset: -0.32rem -0.32rem 0; border: 1px solid var(--rule); border-bottom: 0; transition: border-color 0.2s; }
+  .stage[data-doors='100'] :global(.frame) { inset: -2px -2px 0; border-color: transparent; }
+  .stage :global(.door:not([aria-disabled]):hover .frame) { border-color: var(--muted); }
+  .stage :global(.door.yours .frame) { border-width: 2px; border-color: var(--poppy) !important; }
+  .stage :global(.door:focus-visible) { outline: 2px solid var(--accent); outline-offset: 0.5rem; }
+  .stage :global(.room) { overflow: hidden; background: radial-gradient(at 50% 60%, #fbf0d6 35%, #ecd9ae); box-shadow: inset 0 0 0 1px #d8c08e; }
+  .stage :global(.room img) { position: absolute; left: 50%; bottom: 9%; width: 96%; height: auto; transform: translateX(-50%); }
+  .stage :global(.leaf) {
+    background: var(--sheet, linear-gradient(#4f7d6d, #2f4c4f)) var(--cut, 0 0) / var(--size, 100% 100%);
+    color: #efdfb7;
+    transform-origin: 0 50%;
+    transition: transform 0.75s cubic-bezier(0.3, 0.1, 0.2, 1);
+    box-shadow: inset 0 0 0 1px rgb(23 21 13 / 0.35);
+  }
+  .stage :global(.door:not([aria-disabled]):hover .leaf) { transform: rotateY(-9deg); }
+  .stage :global(.door.open .leaf) { transform: rotateY(-95deg); }
+  .stage[data-doors='100'] :global(.leaf) { transition-duration: 0.45s; }
+  .stage :global(.leaf svg) { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .stage :global(.dark) { fill: none; stroke: rgb(14 20 16 / 0.5); stroke-width: 1.1; }
+  .stage :global(.lit) { fill: none; stroke: rgb(239 223 183 / 0.3); stroke-width: 0.7; }
+  .stage :global(.knob) { fill: #d3a261; stroke: rgb(14 20 16 / 0.45); stroke-width: 0.6; }
+  .stage :global(.leaf b) { position: absolute; inset: 0 0 auto; top: 25%; font-weight: 500; font-size: 1.9rem; line-height: 1; text-align: center; font-variant-numeric: lining-nums; transition: opacity 0.1s 0.2s; }
+  .stage :global(.open .leaf b) { opacity: 0; } /* the back of the door */
+  .stage[data-doors='10'] :global(.leaf b) { font-size: 1.25rem; }
+  .stage[data-doors='100'] :global(.leaf b) { top: 34%; font-size: 0.74rem; }
+
+  .plays { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.5rem; }
+  .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6rem 2rem; }
+  .panels[hidden] { display: none; }
+  .panels h2 { margin: 0 0 0.5rem; font-size: 1.02rem; line-height: 1.35; }
+  .panels dl { display: flex; gap: 1.6rem; margin: 0 0 0.6rem; }
+  .panels dt { display: flex; align-items: center; gap: 0.45rem; color: var(--muted); font-size: 0.85rem; }
+  .panels dt::before { content: ''; width: 1rem; border-top: 2px solid var(--accent); }
+  .panels .switch dt::before { border-color: var(--poppy); }
+  .panels dd { margin: 0; font-size: 1.45rem; line-height: 1.25; font-variant-numeric: lining-nums tabular-nums; }
+  .panels svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; }
+  .panels path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .panels path.switch { stroke: var(--poppy); }
+  .panels :global(.grid line) { stroke: var(--rule); stroke-width: 1; }
+  .panels :global(.grid text) { fill: var(--muted); font-size: 11.5px; font-variant-numeric: lining-nums; }
+  .panels :global(.here line) { stroke: var(--muted); stroke-width: 1; }
+  .panels :global(.here circle) { fill: var(--accent); stroke: var(--bg); stroke-width: 2; }
+  .panels :global(.here circle.switch) { fill: var(--poppy); }
+  .count { min-height: 3.1em; margin: 0.5rem 0 0; color: var(--muted); font-size: 0.85rem; line-height: 1.5; font-variant-numeric: lining-nums; }
+  .credit { margin-top: 1.6rem; font-style: italic; }
+
+  @media (max-width: 40rem) {
+    .choice { width: 100%; }
+    .choice button { flex: 1; padding-inline: 0.2rem; }
+    .host { min-height: 5.6rem; align-content: flex-start; }
+    .stage { --gap: 1.5rem; }
+    .stage[data-doors='10'] { --gap: 1.1rem 1rem; }
+    .stage[data-doors='100'] { --across: 10; --gap: 0.5rem 0.4rem; }
+    .stage :global(.leaf b) { font-size: 1.4rem; }
+    .stage[data-doors='10'] :global(.leaf b) { font-size: 1rem; }
+    .panels { grid-template-columns: 1fr; }
+    .count { min-height: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .stage :global(.leaf) { transition: none; }
+  }
+</style>
+
+<script>
+  import { spray } from '../lib/grain';
+  import { hide, left, Tally, type Opener } from '../lib/monty';
+
+  const $ = <T extends Element = HTMLElement>(what: string, within: ParentNode = document) => within.querySelector<T>(what)!;
+  const [stage, says, next] = [$('.stage'), $('.says'), $('.next')];
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const figure = (n: number) => n.toLocaleString('en');
+  const wait = (ms: number) => new Promise((done) => setTimeout(done, still.matches ? 0 : ms));
+
+  // Paint for the doors, sprayed from leaf green down to deep water.
+  spray(640, 1088, ['#5b8a76', '#457365', '#2f4c4f'], (x, y) => 0.1 + 0.75 * y + 0.03 * Math.sin(x * 7 + y * 4), 0.3, 8)
+    .then((url) => stage.style.setProperty('--sheet', `url(${url})`));
+
+  // ── A game by hand ───────────────────────────────────────────────────────
+  let doors = 3;
+  let by: Opener = 'monty';
+  let now: 'pick' | 'opening' | 'yours' | 'choose' | 'over' = 'pick';
+  let [car, pick, other] = [0, -1, -1];
+  let tries = 0; // since the car was last missed
+  let round = 0; // anything still under way from an earlier one gives up
+  const tallies = new Map<string, Tally>();
+  const tally = (who: Opener) => {
+    const key = `${doors} ${who}`;
+    if (!tallies.has(key)) tallies.set(key, new Tally());
+    return tallies.get(key)!;
+  };
+
+  const mouldings = [
+    'M13 74V50A37 37 0 0 1 87 50V74Q50 90 13 74Z',
+    'M13 87Q30 95 46 96V159H13Z',
+    'M87 87Q70 95 54 96V159H87Z',
+  ].join('');
+  // Thomas Bewick's three goats, from A General History of Quadrupeds (1790), and the
+  // Victoria de Luxe, from Gardner Hiscox's Horseless Vehicles (1900).
+  const picture = (name: string) => `<img src="/monty/${name}.webp" alt="">`;
+  const goats = ['goat', 'angora', 'syrian'].map(picture);
+  // Fetched early, so that nobody opens a door on an empty room.
+  for (const name of ['goat', 'angora', 'syrian', 'motorcar']) new Image().src = `/monty/${name}.webp`;
+  function build() {
+    stage.dataset.doors = String(doors);
+    stage.replaceChildren(...Array.from({ length: doors }, (_, i) => {
+      const door = Object.assign(document.createElement('button'), { type: 'button', className: 'door' });
+      door.innerHTML = `<span class="frame"></span><span class="room"></span><span class="leaf">${
+        doors < 100 ? `<svg viewBox="0 0 100 170" aria-hidden="true"><path class="lit" transform="translate(.8 .9)" d="${mouldings}"/><path class="dark" d="${mouldings}"/><circle class="knob" cx="93.5" cy="88" r="3"/></svg>` : ''
+      }<b>${i + 1}</b></span>`;
+      if (doors > 3) {
+        const leaf = $('.leaf', door);
+        leaf.style.setProperty('--size', '16rem auto');
+        leaf.style.setProperty('--cut', `${(i * 37) % 100}% ${(i * 61) % 100}%`);
+      }
+      return door;
+    }));
+  }
+  const door = (i: number) => stage.children[i] as HTMLButtonElement;
+  const isOpen = (i: number) => door(i).classList.contains('open');
+  function open(i: number) {
+    $('.room', door(i)).innerHTML = i === car ? picture('motorcar') : goats[(i + round) % goats.length];
+    door(i).classList.add('open');
+    name(i);
+  }
+  function name(i: number) {
+    door(i).setAttribute('aria-label', `Door ${i + 1}${isOpen(i) ? (i === car ? ', open: the car' : ', open: a goat') : i === pick ? ', yours' : ''}`);
+  }
+
+  function say(words: string, ways: [string, () => void][] = []) {
+    const held = next.contains(document.activeElement);
+    says.textContent = words;
+    next.replaceChildren(...ways.map(([label, go]) => {
+      const button = Object.assign(document.createElement('button'), { type: 'button', textContent: label });
+      button.addEventListener('click', go);
+      return button;
+    }));
+    if (held) $('button', next)?.focus();
+    for (let i = 0; i < doors; i++) {
+      const live = now === 'pick' || (now === 'choose' && (i === pick || i === other)) || (now === 'yours' && i !== pick && !isOpen(i));
+      door(i).toggleAttribute('aria-disabled', !live);
+      if (!live) door(i).setAttribute('aria-disabled', 'true');
+    }
+  }
+
+  function deal() {
+    round++;
+    [car, pick, other, now] = [hide(doors), -1, -1, 'pick'];
+    for (let i = 0; i < doors; i++) {
+      door(i).classList.remove('open', 'yours');
+      name(i);
+    }
+    say('Pick a door.');
+  }
+
+  const rest = () => doors - 2;
+  const all = () => (rest() === 1 ? 'one' : String(rest()));
+  const choose = (words: string) => {
+    now = 'choose';
+    tries = 0;
+    say(words, [[`Keep door ${pick + 1}`, () => settle(false)], [`Switch to door ${other + 1}`, () => settle(true)]]);
+  };
+
+  async function picked(i: number) {
+    pick = i;
+    door(i).classList.add('yours');
+    name(i);
+    if (by === 'you') {
+      now = 'yours';
+      const hope = rest() === 1 ? 'Now open one of the others, and hope to miss the car.' : `Now open ${rest()} of the others, and hope to miss the car.`;
+      say(hope, rest() === 1 ? [] : [[`Open ${rest()} at once`, () => blind()]]);
+      return;
+    }
+    now = 'opening';
+    other = left(by, doors, car, pick);
+    say(`Monty opens ${rest() === 1 ? 'another door' : `${rest()} of the others`}…`);
+    if (!(await swing())) return;
+    const shut = [...Array(doors).keys()].find((d) => d !== pick && d !== other)!;
+    choose(rest() === 1 ? `Monty opens door ${shut + 1}, on a goat.` : `Monty opens ${rest()} doors, on ${rest()} goats.`);
+  }
+
+  // Everything but your door and the other one, in no particular order.
+  async function swing() {
+    const mine = round;
+    const order = [...Array(doors).keys()].filter((d) => d !== pick && d !== other && !isOpen(d)).sort(() => Math.random() - 0.5);
+    await wait(500);
+    for (const d of order) {
+      if (mine !== round) return false;
+      open(d);
+      await wait(1100 / order.length);
+    }
+    await wait(350);
+    return mine === round;
+  }
+
+  // Opening them yourself: one at a time, or the rest of them together.
+  function opened(i: number) {
+    open(i);
+    if (i === car) return spoiled(`Door ${i + 1} had the car, so this game doesn’t count.`);
+    const shut = [...Array(doors).keys()].filter((d) => d !== pick && !isOpen(d));
+    if (shut.length > 1) return say(`${shut.length - 1} more to open.`, [[`Open ${shut.length - 1} at once`, () => blind()]]);
+    other = shut[0];
+    choose(missed());
+  }
+  const missed = () => {
+    tries++;
+    return tries > 1 ? `It took ${tries} tries to miss the car.` : `You missed the car${doors === 100 ? ', against the odds' : ''}.`;
+  };
+  function spoiled(words: string) {
+    now = 'over';
+    tries++;
+    count(null);
+    say(words, [['Play again', deal], ['Keep trying until I miss it', () => again()]]);
+  }
+  async function blind() {
+    now = 'opening';
+    const shut = [...Array(doors).keys()].filter((d) => d !== pick && !isOpen(d));
+    other = shut[Math.floor(Math.random() * shut.length)];
+    say('Opening them…');
+    if (!(await swing())) return;
+    if (car !== pick && car !== other) spoiled(`The car was behind door ${car + 1}, so this game doesn’t count.`);
+    else choose(missed());
+  }
+  async function again() {
+    const mine = pick;
+    deal();
+    const run = round;
+    [pick, now] = [mine, 'opening'];
+    door(pick).classList.add('yours');
+    name(pick);
+    for (;;) {
+      car = hide(doors);
+      other = left('you', doors, car, pick);
+      if (car === pick || car === other) break;
+      tries++;
+      count(null);
+      say(`Try ${tries}: the car turned up again.`);
+      await wait(Math.max(18, 160 - tries * 6));
+      if (run !== round) return;
+    }
+    say(`Try ${tries + 1}…`);
+    if (await swing()) choose(missed());
+  }
+
+  function settle(swap: boolean) {
+    now = 'over';
+    open(pick);
+    open(other);
+    const won = (swap ? other : pick) === car;
+    if (swap) {
+      door(pick).classList.remove('yours');
+      door(other).classList.add('yours');
+    }
+    count(other === car);
+    say(`You ${swap ? 'switched' : 'kept your door'}, and won ${won ? 'the car' : 'a goat'}.`, [['Play again', deal]]);
+  }
+
+  stage.addEventListener('click', (e) => {
+    const at = (e.target as Element).closest('.door');
+    if (!at || at.hasAttribute('aria-disabled')) return;
+    const i = [...stage.children].indexOf(at);
+    if (now === 'pick') picked(i);
+    else if (now === 'yours') opened(i);
+    else if (now === 'choose') settle(i === other);
+  });
+
+  $('.ways').addEventListener('click', (e) => {
+    const button = (e.target as Element).closest('button');
+    if (!button || button.ariaPressed === 'true') return;
+    for (const b of button.parentElement!.children) b.setAttribute('aria-pressed', String(b === button));
+    if (button.dataset.doors) {
+      doors = Number(button.dataset.doors);
+      build();
+    } else by = button.dataset.by as Opener;
+    tries = 0;
+    playing++;
+    deal();
+    draw();
+  });
+
+  // ── Games by the million ─────────────────────────────────────────────────
+  // Each tenfold is as wide as the last, or the wild beginning would be lost in the first pixel.
+  const [W, H, L, B] = [340, 190, 36, 24];
+  const panels = (['monty', 'you'] as const).map((who) => ({ who, at: $(`[data-panel=${who}]`) }));
+  const px = (n: number) => String(Math.round(n * 10) / 10);
+  const y = (share: number) => 6 + (H - B - 6) * (1 - share);
+  const most = () => Math.max(10, ...panels.map(({ who }) => tally(who).games));
+  const x = (games: number, end = most()) => L + (W - L - 4) * (Math.log(games) / Math.log(end));
+  const percent = (share: number, games: number) => `${(share * 100).toFixed(games < 1000 ? 0 : 1)}%`;
+
+  function count(won: boolean | null) {
+    tally(by).add(won);
+    draw();
+  }
+
+  function draw() {
+    const end = most();
+    let tens = 0;
+    while (10 ** (tens + 1) <= end) tens++;
+    const step = tens > 3 ? 2 : 1;
+    let marks = '';
+    for (const share of [0, 0.5, 1]) marks += `<line x1="${L}" x2="${W - 4}" y1="${px(y(share))}" y2="${px(y(share))}"/><text x="${L - 7}" y="${px(y(share) + 4)}" text-anchor="end">${share * 100}%</text>`;
+    for (let k = 0; k <= tens; k += step) marks += `<text x="${px(x(10 ** k, end))}" y="${H - 5}" text-anchor="${!k ? 'start' : x(10 ** k, end) > W - 30 ? 'end' : 'middle'}">${k === 6 ? '1 million' : figure(10 ** k)}</text>`;
+    for (const { who, at } of panels) {
+      const t = tally(who);
+      const some = rest() === 1 ? 'one' : figure(rest());
+      $('h2', at).textContent = who === 'monty' ? `Monty opens ${some}` : `You open ${some}, and miss the car`;
+      $('.grid', at).innerHTML = marks;
+      const points = t.games ? [...t.line, [t.games, t.switched / t.games]] : [];
+      const path = (f: (share: number) => number) => points.map(([g, s], i) => `${i ? 'L' : 'M'}${px(x(g, end))} ${px(y(f(s)))}`).join('');
+      $('path.switch', at).setAttribute('d', path((s) => s));
+      $('path.stay', at).setAttribute('d', path((s) => 1 - s));
+      read(at, t);
+    }
+    const none = !panels.some(({ who }) => tally(who).tried);
+    for (const part of [$('[data-play="0"]'), $('.panels')]) part.hidden = none;
+  }
+
+  // The figures at the end of the lines, or wherever the pointer is along them.
+  function read(at: HTMLElement, t: Tally, along?: [number, number]) {
+    const [games, share] = along ?? [t.games, t.games ? t.switched / t.games : NaN];
+    $('.switch dd', at).textContent = games ? percent(share, games) : '–';
+    $('.stay dd', at).textContent = games ? percent(1 - share, games) : '–';
+    const lost = t.tried - t.games;
+    const of = (n: number) => `${figure(n)} ${n === 1 ? 'game' : 'games'}`;
+    $('.count', at).textContent = along ? `After ${of(games)}.`
+      : !t.tried ? 'No games yet.'
+      : at.dataset.panel === 'monty' ? `${of(t.games)}.`
+      : !t.games ? `None that count yet: you found the car too soon ${lost === 1 ? 'the first time' : `all ${figure(lost)} times`}.`
+      : !lost ? `${of(t.games)}.`
+      : `${of(t.games)}. In ${lost === 1 ? 'one other' : `${figure(lost)} others`}, you found the car too soon.`;
+    $('svg', at).setAttribute('aria-label', games ? `After ${of(games)}, switching has won ${percent(share, games)} and staying ${percent(1 - share, games)}` : 'No games yet');
+    const mark = px(x(games));
+    $('.here', at).innerHTML = !games ? '' : `${along ? `<line x1="${mark}" x2="${mark}" y1="6" y2="${H - B}"/>` : ''}<circle cx="${mark}" cy="${px(y(1 - share))}" r="4.5"/><circle class="switch" cx="${mark}" cy="${px(y(share))}" r="4.5"/>`;
+  }
+  for (const { who, at } of panels) {
+    const chart = $<SVGSVGElement>('svg', at);
+    chart.addEventListener('pointermove', (e) => {
+      const t = tally(who);
+      if (t.line.length < 2) return;
+      const box = chart.getBoundingClientRect();
+      const mouse = ((e.clientX - box.left) / box.width) * W;
+      read(at, t, t.line.reduce((best, p) => (Math.abs(x(p[0]) - mouse) < Math.abs(x(best[0]) - mouse) ? p : best)));
+    });
+    chart.addEventListener('pointerleave', () => read(at, tally(who)));
+  }
+
+  let playing = 0;
+  $('.plays').addEventListener('click', (e) => {
+    const button = (e.target as Element).closest('button');
+    if (!button) return;
+    const mine = ++playing;
+    const games = Number(button.dataset.play);
+    if (!games) {
+      for (const { who } of panels) tallies.delete(`${doors} ${who}`);
+      $('[data-play="100"]').focus();
+      return draw();
+    }
+    // Slowly at first and then in their thousands, so that the lines grow at an even pace.
+    const both = panels.map(({ who }) => ({ who, t: tally(who), from: tally(who).tried }));
+    const n = doors;
+    const length = still.matches ? 0 : games > 1000 ? 2600 : 1300;
+    const start = performance.now();
+    const go = (time: number) => {
+      if (mine !== playing) return;
+      const part = length ? Math.min(1, Math.max(0, time - start) / length) : 1;
+      for (const { who, t, from } of both) {
+        const first = Math.max(1, from);
+        const due = part === 1 ? from + games : Math.min(from + games, Math.floor(first * ((from + games) / first) ** part));
+        t.play(who, n, due - t.tried);
+      }
+      draw();
+      if (part < 1) requestAnimationFrame(go);
+    };
+    requestAnimationFrame(go);
+  });
+
+  build();
+  deal();
+  draw();
+</script>
