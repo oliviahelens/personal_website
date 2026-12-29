@@ -34,3 +34,20 @@ export async function spray(w: number, h: number, colours: string[], where: (x: 
   const file = await new Promise<Blob | null>((done) => sheet.toBlob(done));
   return URL.createObjectURL(file!);
 }
+
+// One colour, sprayed onto nothing: `where` gives how much of it there is, 0 to 1, at a point
+// of the picture, and it breaks up into loose specks as it thins.
+export async function haze(w: number, h: number, colour: string, where: (x: number, y: number) => number, spread: number) {
+  const sheet = Object.assign(document.createElement('canvas'), { width: Math.round(w), height: Math.round(h) });
+  const pen = sheet.getContext('2d')!;
+  const picture = pen.createImageData(sheet.width, sheet.height);
+  const [r, g, b] = read(colour);
+  for (let y = 0, at = 0; y < sheet.height; y++)
+    for (let x = 0; x < sheet.width; x++, at += 4) {
+      const much = where(x / sheet.width, y / sheet.height);
+      if (much > 0) picture.data.set([r, g, b, 255 * Math.max(0, Math.min(1, much + stray() * spread * Math.min(1, much * 4)))], at);
+    }
+  pen.putImageData(picture, 0, 0);
+  const file = await new Promise<Blob | null>((done) => sheet.toBlob(done));
+  return URL.createObjectURL(file!);
+}
