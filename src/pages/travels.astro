@@ -40,7 +40,7 @@ const statePaths = (feature(usa as any, (usa as any).objects.states) as any).fea
 }));
 
 // ---- the grain of visited places --------------------------------------------
-// All of them are cut from one sheet, where the ink is thick at the poles and thins
+// All of them are cut from one sheet, where the ink is thickest at the poles and thins
 // out softly towards the equator, with the land showing through. How near that is,
 // going down the middle of each map, 0 to 1:
 const STEPS = 60;
@@ -56,7 +56,7 @@ const worldWarmth = down(H, (y) => projection.invert!([W / 2, y])?.[1], 72, 8);
 const albers = geoAlbersUsa().scale(1300).translate([487.5, 305]); // as us-atlas was drawn
 const usWarmth = down(610, (y) => albers.invert!([487.5, y])?.[1], 48.5, 27);
 // The same as a plain gradient, for when there are no scripts to spray it.
-const stops = (warm: number[]) => warm.filter((_, i) => i % 3 === 0).map((w, i) => ({ at: (i * 3) / STEPS, thick: (0.96 - 0.6 * w).toFixed(2) }));
+const stops = (warm: number[]) => warm.filter((_, i) => i % 3 === 0).map((w, i) => ({ at: (i * 3) / STEPS, thick: (0.58 - 0.27 * w).toFixed(2) }));
 
 const countryNames = countries.map((c) => c.name).sort((a, b) => a.localeCompare(b));
 const stateNames = [...states].sort((a, b) => a.localeCompare(b));
@@ -219,16 +219,16 @@ const stateNames = [...states].sort((a, b) => a.localeCompare(b));
         const drift = 0.022 * Math.sin(x * 9 + y * 5) + 0.014 * Math.sin(x * 21 - y * 8 + 2);
         const at = Math.max(0, Math.min(0.9999, y - bend * (x - 0.5) ** 2 + drift)) * (warmth.length - 1);
         const i = Math.floor(at);
-        return 0.04 + 0.6 * (warmth[i] + (warmth[i + 1] - warmth[i]) * (at - i)); // from nearly all ink to rather less than half
+        return 0.42 + 0.27 * (warmth[i] + (warmth[i + 1] - warmth[i]) * (at - i)); // from rather more than half ink to less than a third
       };
       // If the theme has changed again meanwhile, this one is too late.
       const put = (image: SVGImageElement, url: string) => {
         URL.revokeObjectURL(mine === latest ? (image.getAttribute('href') ?? '') : url);
         if (mine === latest) image.setAttribute('href', url);
       };
-      put(map.querySelector('.sheet')!, await spray(wide, (wide * height) / width, [ink, land], where, 0.16, 2.5));
+      put(map.querySelector('.sheet')!, await spray(wide, (wide * height) / width, [ink, land], where, 0.44, 4));
       const tile = (wide * 240) / width;
-      put(map.querySelector('.tooth')!, await spray(tile, tile, [land, of('--bg')], () => 0.12, 0.15, 2.5));
+      put(map.querySelector('.tooth')!, await spray(tile, tile, [land, of('--bg')], () => 0.12, 0.2, 3));
     });
   };
   paint();
