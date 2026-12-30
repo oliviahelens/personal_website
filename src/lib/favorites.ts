@@ -155,16 +155,16 @@ export const ARTISTS: ArtistRef[] = [
   {
     name: 'Salvador Dalí',
     works: [
-      { title: 'The Persistence of Memory', year: '1931', source: 'link', image: '/artwork/dali-persistence-of-memory' },
+      { title: 'The Persistence of Memory', year: '1931', source: 'link', image: '/artwork/dali-persistence-of-memory', link: 'https://en.wikipedia.org/wiki/The_Persistence_of_Memory' },
       { title: 'Swans Reflecting Elephants', year: '1937', source: 'link', image: '/artwork/dali-swans-reflecting-elephants', link: 'https://en.wikipedia.org/wiki/Swans_Reflecting_Elephants' },
     ],
   },
   {
     name: 'M.C. Escher',
     works: [
-      { title: 'Waterfall', year: '1961', source: 'link', image: '/artwork/escher-waterfall' },
-      { title: 'Relativity', year: '1953', source: 'link', image: '/artwork/escher-relativity' },
-      { title: 'Reptiles', year: '1943', source: 'link', image: '/artwork/escher-reptiles' },
+      { title: 'Waterfall', year: '1961', source: 'link', image: '/artwork/escher-waterfall', link: 'https://en.wikipedia.org/wiki/Waterfall_(M._C._Escher)' },
+      { title: 'Relativity', year: '1953', source: 'link', image: '/artwork/escher-relativity', link: 'https://en.wikipedia.org/wiki/Relativity_(M._C._Escher)' },
+      { title: 'Reptiles', year: '1943', source: 'link', image: '/artwork/escher-reptiles', link: 'https://en.wikipedia.org/wiki/Reptiles_(M._C._Escher)' },
     ],
   },
   {
@@ -177,7 +177,7 @@ export const ARTISTS: ArtistRef[] = [
   {
     name: 'René Magritte',
     works: [
-      { title: 'The Lovers', year: '1928', source: 'link', search: 'The Lovers Magritte painting', image: '/artwork/magritte-the-lovers' },
+      { title: 'The Lovers', year: '1928', source: 'link', image: '/artwork/magritte-the-lovers', link: 'https://en.wikipedia.org/wiki/The_Lovers_(Magritte)' },
     ],
   },
   {
