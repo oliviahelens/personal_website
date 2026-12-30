@@ -156,7 +156,7 @@ export const ARTISTS: ArtistRef[] = [
     name: 'Salvador Dalí',
     works: [
       { title: 'The Persistence of Memory', year: '1931', source: 'link', image: '/artwork/dali-persistence-of-memory' },
-      { title: 'Swans Reflecting Elephants', year: '1937', source: 'link', image: '/artwork/dali-swans-reflecting-elephants' },
+      { title: 'Swans Reflecting Elephants', year: '1937', source: 'link', image: '/artwork/dali-swans-reflecting-elephants', link: 'https://en.wikipedia.org/wiki/Swans_Reflecting_Elephants' },
     ],
   },
   {
