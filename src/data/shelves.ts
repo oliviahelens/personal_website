@@ -184,6 +184,7 @@ export const MORE_POETRY: Extra[] = [
   ['Sir Galahad', 'Alfred, Lord Tennyson'],
   ['The Skeleton in Armor', 'Henry Wadsworth Longfellow'],
   ['To a Skylark', 'Percy Bysshe Shelley'],
+  ['Ode to the West Wind', 'Percy Bysshe Shelley'],
   ['The Skylark', 'James Hogg'],
   ['The Brook', 'Alfred, Lord Tennyson'],
   ['She Was a Phantom of Delight', 'William Wordsworth'],
@@ -243,6 +244,8 @@ export const SPINE_COLOURS: Record<string, string> = {
   'Marjorie Prime': '#93b0b8', // by request; it used to match The Death of Ivan Ilych
   Daddy: '#457365', // these two as they were before The Body Ballad came to stand by them
   'The Raven': '#3f4b38',
+  'Where the Sidewalk Ends': '#4f7480', // and these two as before Ode to the West Wind
+  America: '#9b7f93',
   'Collected Poems': '#ad4537', // The Odyssey, also pale, stands right above
   'The Doors of Perception': '#e2a653',
   'The Doors of Perception & Heaven and Hell': '#2f4c4f',
